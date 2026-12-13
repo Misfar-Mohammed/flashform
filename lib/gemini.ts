@@ -2,6 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import {
   buildAnalyzeResponsePrompt,
+  buildAutofillPrompt,
   buildFollowUpPrompt,
   buildGenerateFormPrompt,
   buildInsightsPrompt,
@@ -238,4 +239,65 @@ export async function generateReplyDraftWithGemini(
 ): Promise<{ reply: string }> {
   const input = buildReplyDraftPrompt(businessName, questions, answers, translation, language);
   return callStructuredGemini(input, aiReplyDraftSchema);
+}
+
+const geminiAutofillWireSchema = z.object({
+  entries: z.array(
+    z.object({
+      question_id: z.string().min(1),
+      value: z.string().optional(),
+      multi_values: z.array(z.string()).optional(),
+    })
+  ),
+});
+
+export async function autofillFormWithGemini(
+  questions: Question[],
+  userMessage: string
+): Promise<Record<string, string | string[] | number>> {
+  const todayIsoDate = new Date().toISOString().slice(0, 10);
+  const input = buildAutofillPrompt(questions, userMessage, todayIsoDate);
+  const wire = await callStructuredGemini(input, geminiAutofillWireSchema);
+
+  const byId = new Map(questions.map((q) => [q.id, q]));
+  const result: Record<string, string | string[] | number> = {};
+
+  for (const entry of wire.entries) {
+    const q = byId.get(entry.question_id);
+    if (!q) continue;
+
+    if (q.type === "multi_choice") {
+      const vals = (entry.multi_values ?? (entry.value ? [entry.value] : []))
+        .map((v) => v.trim())
+        .filter((v) => v && (!q.options || q.options.includes(v)));
+      if (vals.length > 0) result[q.id] = vals;
+      continue;
+    }
+
+    const rawVal = entry.value?.trim();
+    if (!rawVal) continue;
+
+    if (q.type === "number") {
+      const n = Number(rawVal);
+      if (Number.isFinite(n)) result[q.id] = n;
+      continue;
+    }
+
+    if (q.type === "rating") {
+      const n = Number(rawVal);
+      if (Number.isInteger(n) && n >= 1 && n <= 5) result[q.id] = n;
+      continue;
+    }
+
+    if (q.type === "single_choice") {
+      if (!q.options || q.options.includes(rawVal)) {
+        result[q.id] = rawVal;
+      }
+      continue;
+    }
+
+    result[q.id] = rawVal;
+  }
+
+  return result;
 }

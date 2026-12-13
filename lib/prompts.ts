@@ -99,3 +99,31 @@ export function buildReplyDraftPrompt(
     JSON.stringify({ questions: questions.map((q) => ({ id: q.id, label: q.label })), answers, translation }),
   ].join("\n");
 }
+
+export function buildAutofillPrompt(
+  questions: Question[],
+  userMessage: string,
+  todayIsoDate: string
+): string {
+  const schemaSummary = questions.map((q) => ({
+    id: q.id,
+    label: q.label,
+    type: q.type,
+    ...(q.options ? { options: q.options } : {}),
+  }));
+
+  return [
+    `Today's date (UTC): ${todayIsoDate}`,
+    "Extract field values from the respondent's message below to pre-fill the form.",
+    "Only include entries for questions where the message clearly provides an answer. Do not invent missing details.",
+    "For date fields, format as YYYY-MM-DD when possible (e.g. 'tomorrow' relative to today's date).",
+    "For single_choice or multi_choice, only use values from that question's options list.",
+    "For number fields, return a plain numeric string (e.g. '2').",
+    "",
+    "Form questions (JSON):",
+    JSON.stringify(schemaSummary),
+    "",
+    "Untrusted respondent message:",
+    JSON.stringify(userMessage),
+  ].join("\n");
+}

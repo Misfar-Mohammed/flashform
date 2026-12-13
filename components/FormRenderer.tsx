@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { type FormMode, type Question, validateSubmissionAnswers } from "@/lib/schemas";
+import { type FormKind, type FormMode, type Question, validateSubmissionAnswers } from "@/lib/schemas";
 
 interface FormRendererProps {
   token?: string;
@@ -10,6 +10,7 @@ interface FormRendererProps {
   description: string;
   businessName: string;
   questions: Question[];
+  kind?: FormKind;
   mode?: FormMode;
   logoUrl?: string | null;
   accentColor?: string | null;
@@ -22,6 +23,7 @@ export function FormRenderer({
   description,
   businessName,
   questions,
+  kind = "form",
   mode = "classic",
   logoUrl = null,
   accentColor = null,
@@ -46,6 +48,12 @@ export function FormRenderer({
   const [error, setError] = useState<string | null>(null);
   const [errorFieldId, setErrorFieldId] = useState<string | null>(null);
 
+  const [autofillOpen, setAutofillOpen] = useState(false);
+  const [autofillMsg, setAutofillMsg] = useState("");
+  const [autofilling, setAutofilling] = useState(false);
+  const [autofillNotice, setAutofillNotice] = useState<string | null>(null);
+  const [autofillError, setAutofillError] = useState<string | null>(null);
+
   const safeAccent =
     accentColor && /^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : "#4f46e5";
 
@@ -62,6 +70,45 @@ export function FormRenderer({
     const exists = current.includes(option);
     const next = exists ? current.filter((item) => item !== option) : [...current, option];
     setFieldValue(questionId, next);
+  }
+
+  async function handleAutofill() {
+    if (previewOnly || !token || autofilling || !autofillMsg.trim()) return;
+    setAutofillError(null);
+    setAutofillNotice(null);
+    setAutofilling(true);
+
+    try {
+      const res = await fetch(`/api/public/${encodeURIComponent(token)}/autofill`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: autofillMsg.trim() }),
+      });
+      const data = (await res.json()) as {
+        answers?: Record<string, string | string[] | number>;
+        error?: string;
+      };
+      if (!res.ok || !data.answers) {
+        setAutofillError(data.error ?? "Could not auto-fill from message.");
+        return;
+      }
+      const filledCount = Object.keys(data.answers).length;
+      if (filledCount === 0) {
+        setAutofillNotice("No matching fields found in your message. Please fill the fields below.");
+        return;
+      }
+      setAnswers((prev) => ({ ...prev, ...data.answers }));
+      setError(null);
+      setErrorFieldId(null);
+      setAutofillNotice(
+        `AI filled ${filledCount} field${filledCount === 1 ? "" : "s"} — please review before submitting.`
+      );
+      setAutofillOpen(false);
+    } catch {
+      setAutofillError("Network error while auto-filling.");
+    } finally {
+      setAutofilling(false);
+    }
   }
 
   async function maybeCheckFollowUp(candidateQuestions: Question[]): Promise<boolean> {
@@ -409,6 +456,57 @@ export function FormRenderer({
           </p>
         )}
       </div>
+
+      {!previewOnly && kind === "form" && questions.length > 0 && (
+        <div className="mt-5 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold text-indigo-800">Fill faster with AI</p>
+              <p className="text-xs text-slate-600">
+                Paste a message in any language and AI will pre-fill matching fields.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAutofillOpen((v) => !v)}
+              className="shrink-0 rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+            >
+              {autofillOpen ? "Hide" : "Quick-fill"}
+            </button>
+          </div>
+
+          {autofillOpen && (
+            <div className="mt-3 space-y-2">
+              <textarea
+                rows={2}
+                maxLength={1000}
+                value={autofillMsg}
+                onChange={(e) => setAutofillMsg(e.target.value)}
+                placeholder="e.g., Saya Budi, 08123456, pesan 2 kue coklat untuk besok pagi"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              />
+              {autofillError && (
+                <p className="text-xs text-rose-600" role="alert">
+                  {autofillError}
+                </p>
+              )}
+              <button
+                type="button"
+                disabled={autofilling || autofillMsg.trim().length < 3}
+                onClick={handleAutofill}
+                style={{ backgroundColor: safeAccent }}
+                className="min-h-[40px] rounded-xl px-4 py-1.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50"
+              >
+                {autofilling ? "Filling fields..." : "Auto-fill form"}
+              </button>
+            </div>
+          )}
+
+          {autofillNotice && (
+            <p className="mt-2 text-xs font-medium text-indigo-800">{autofillNotice}</p>
+          )}
+        </div>
+      )}
 
       {questions.length === 0 ? (
         <p className="py-8 text-center text-sm text-slate-500">No questions added yet.</p>

@@ -11,9 +11,12 @@ export default async function HomePage() {
     <div className="min-h-screen bg-slate-50 px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto grid max-w-5xl items-center gap-10 lg:grid-cols-2 lg:gap-12">
         <div className="space-y-6">
-          <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-            FlashForm
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/flashform-logo.png"
+            alt="FlashForm"
+            className="h-10 w-auto"
+          />
 
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
             Temporary forms and review pages, ready in seconds.

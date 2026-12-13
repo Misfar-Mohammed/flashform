@@ -497,6 +497,7 @@ export function FormEditor({
               description={description}
               businessName={businessName}
               questions={questions}
+              kind={kind}
               mode={mode}
               logoUrl={logoUrl}
               accentColor={accentColor}

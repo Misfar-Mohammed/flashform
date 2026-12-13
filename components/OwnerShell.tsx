@@ -39,8 +39,9 @@ export function OwnerShell({
       <header className="border-b border-slate-200 bg-white md:hidden">
         <div className="flex items-center justify-between px-4 py-3">
           <div>
-            <Link href="/dashboard" className="text-lg font-semibold tracking-tight text-indigo-600">
-              FlashForm
+            <Link href="/dashboard" className="inline-flex items-center gap-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/flashform-logo.png" alt="FlashForm" className="h-7 w-auto" />
             </Link>
             <p className="text-xs text-slate-500">{businessName}</p>
           </div>
@@ -77,10 +78,11 @@ export function OwnerShell({
         {/* Desktop left sidebar */}
         <aside className="hidden min-h-screen w-60 shrink-0 flex-col justify-between border-r border-slate-200 bg-white p-5 md:flex">
           <div>
-            <Link href="/dashboard" className="block text-xl font-bold tracking-tight text-indigo-600">
-              FlashForm
+            <Link href="/dashboard" className="block">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/flashform-logo.png" alt="FlashForm" className="h-8 w-auto" />
             </Link>
-            <p className="mt-1 truncate text-sm text-slate-500">{businessName}</p>
+            <p className="mt-2 truncate text-sm text-slate-500">{businessName}</p>
 
             <nav className="mt-8 flex flex-col gap-1">
               {NAV_ITEMS.map((item) => {
