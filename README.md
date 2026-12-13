@@ -1,0 +1,61 @@
+# FlashForm: AI-Powered Temporary Forms and Reviews for Small Businesses
+
+## Problem
+
+Small sellers (bakers, salons, event organizers, freelancers) collect orders, bookings, and customer feedback through scattered chat threads. Order details get buried, old links remain open past capacity or deadlines, and mixed-language feedback is hard to triage and act on.
+
+## Working Features
+
+- **Owner Demo Login & Session Auth:** Password login (`DEMO_PASSWORD`) sets an HMAC-signed `httpOnly` cookie (`SameSite=Lax`, `Secure` in production) and protects all owner pages, redirecting unauthenticated visitors to `/`.
+- **Owner Dashboard Shell:** Responsive layout (desktop sidebar, mobile top navigation) displaying active form counts, response metrics, and form status badges.
+- **Database Schema & Row-Level Security:** PostgreSQL schema in `db/schema.sql` (`business`, `form`, `response`) with RLS enabled on all tables and no public policies; all database access runs server-side via `postgres.js` (`prepare: false`, SSL) against Supabase Transaction pooler (port `6543`).
+
+*(Additional features — templates, form editor, temporary links & QR sharing, Gemini form generation, review flow, translation/urgency flags, insights, and CSV export — will be added to this list as each milestone is completed.)*
+
+## How Gemini Is Used
+
+FlashForm uses the official `@google/genai` SDK strictly on the server with structured JSON outputs (`client.interactions.create` + Zod `z.toJSONSchema`):
+- **Planned / In-Progress Integrations (M4–M5):** Generating 3–10 question form drafts from a one-sentence description, translating non-English responses to English with sentiment and urgency detection, summarizing up to 100 redacted responses into themes and actions, and optional P2 follow-up / private reply drafts.
+
+## Tech Stack
+
+- **Framework:** Next.js 16 (App Router), TypeScript
+- **Styling:** Tailwind CSS
+- **Database:** Supabase PostgreSQL (`postgres` / `postgres.js` with plain SQL, Transaction pooler port `6543`, no ORM, no `supabase-js`)
+- **Validation:** Zod v4
+- **AI:** `@google/genai` (server-side only)
+- **QR Codes:** `qrcode`
+
+## Setup Steps
+
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+2. **Configure environment variables:**
+   Copy `.env.example` to `.env.local` and fill in your values:
+   - `DATABASE_URL`: Supabase Transaction pooler connection string (port `6543`)
+   - `GEMINI_API_KEY` and `GEMINI_MODEL` (`gemini-3.8-flash`)
+   - `DEMO_PASSWORD` and `SESSION_SECRET`
+   - `PUBLIC_BASE_URL` (`http://localhost:3000` locally, or your Vercel URL in production)
+3. **Create tables in Supabase:**
+   Run the contents of `db/schema.sql` in the **Supabase SQL Editor** (creates `business`, `form`, `response` and enables RLS with no public policies).
+4. **Seed initial business data:**
+   ```bash
+   node --env-file=.env.local db/seed.ts
+   ```
+5. **Run locally:**
+   ```bash
+   npm run dev
+   ```
+6. **Production build & Vercel deploy:**
+   ```bash
+   npm run build
+   ```
+   Set the same environment variables in Vercel (setting `PUBLIC_BASE_URL` to your `https://...` Vercel URL).
+
+## Links & Media
+
+- **Live Demo:** `[Live Vercel URL placeholder]`
+- **Demo Video:** `[Demo video link placeholder]`
+- **Screenshots:** `[Screenshots placeholder]`
