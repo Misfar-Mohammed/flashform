@@ -181,6 +181,15 @@ export const aiReplyDraftSchema = z.object({
   reply: z.string().trim().min(1).max(1500),
 });
 
+export const askResponsesInputSchema = z.object({
+  question: z.string().trim().min(2, "Enter a question to ask").max(400),
+});
+
+export const aiAskResponsesSchema = z.object({
+  answer: z.string().trim().min(1).max(2000),
+  found_in_data: z.boolean(),
+});
+
 export const submitPayloadSchema = z.object({
   submissionKey: z.string().uuid("Invalid submission key"),
   answers: z.record(z.string(), z.unknown()),

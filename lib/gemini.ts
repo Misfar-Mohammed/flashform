@@ -2,6 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import {
   buildAnalyzeResponsePrompt,
+  buildAskResponsesPrompt,
   buildAutofillPrompt,
   buildFollowUpPrompt,
   buildGenerateFormPrompt,
@@ -11,6 +12,7 @@ import {
   SYSTEM_INSTRUCTION,
 } from "@/lib/prompts";
 import {
+  aiAskResponsesSchema,
   aiFollowUpSchema,
   aiGeneratedFormSchema,
   aiInsightsSchema,
@@ -356,4 +358,28 @@ export async function generateOnboardingStarterForm(
     kind: result.kind,
     questions: safeQuestions,
   };
+}
+
+export async function askResponsesWithGemini(
+  formTitle: string,
+  ownerQuestion: string,
+  questions: Question[],
+  responses: Array<{
+    created_at: string;
+    rating: number | null;
+    sentiment: string | null;
+    urgent: boolean;
+    answers: Record<string, unknown>;
+    translation: Record<string, string> | null;
+  }>
+): Promise<{ answer: string; found_in_data: boolean }> {
+  const todayIsoDate = new Date().toISOString().slice(0, 10);
+  const input = buildAskResponsesPrompt(
+    formTitle,
+    ownerQuestion,
+    todayIsoDate,
+    questions,
+    responses
+  );
+  return callStructuredGemini(input, aiAskResponsesSchema);
 }
