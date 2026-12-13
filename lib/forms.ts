@@ -36,9 +36,23 @@ export function sanitizeQuestions(questions: Question[]): Question[] {
 }
 
 export function getPublicBaseUrl(hostHeader?: string | null, protoHeader?: string | null): string {
-  const configured = process.env.PUBLIC_BASE_URL?.trim();
+  const configured = process.env.PUBLIC_BASE_URL?.trim().replace(/\/+$/, "");
+  const isConfiguredLocal =
+    !configured ||
+    configured.includes("localhost") ||
+    configured.includes("127.0.0.1");
+
+  if (configured && !isConfiguredLocal) {
+    return configured;
+  }
+
+  if (hostHeader && !hostHeader.includes("localhost") && !hostHeader.includes("127.0.0.1")) {
+    const proto = protoHeader || (hostHeader.endsWith(".vercel.app") ? "https" : "http");
+    return `${proto}://${hostHeader}`.replace(/\/+$/, "");
+  }
+
   if (configured) {
-    return configured.replace(/\/+$/, "");
+    return configured;
   }
   if (hostHeader) {
     const proto = protoHeader || "http";
