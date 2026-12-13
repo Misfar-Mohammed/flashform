@@ -21,6 +21,7 @@
   <a href="https://flashform-iota.vercel.app/"><strong>🚀 Live Demo</strong></a> ·
   <a href="https://github.com/Misfar-Mohammed/flashform"><strong>💻 GitHub Repository</strong></a> ·
   <a href="./FlashForm_Pitch.pptx"><strong>📊 Pitch Deck (PPTX)</strong></a> ·
+  <a href="#-api-reference"><strong>🔌 API Reference</strong></a> ·
   <a href="#-how-gemini-is-used"><strong>✨ Gemini Architecture</strong></a> ·
   <a href="#-setup--deployment"><strong>⚙️ Setup</strong></a> ·
   <strong>🎬 Demo Video:</strong> <code>[Demo video link placeholder]</code>
@@ -85,6 +86,51 @@ All AI calls run strictly on the server via `@google/genai` (`client.interaction
 | **Insights, Ask & Action List** | `POST /api/forms/[id]/insights`, `/ask`, `/actions` | Summarizes up to 100 responses (email & phone redacted), answers questions strictly from saved data, and builds a to-do list |
 | **Private Reply Draft** | `POST /api/responses/[id]/reply-draft` | Drafts an editable reply in the customer's language without promising refunds, prices, or dates |
 | **Respondent Helpers** | `POST /api/public/[token]/translate`, `/autofill`, `/follow-up`, `/transcribe` | Rate-limited live translation, one-by-one chat filling, optional follow-up, and voice transcription |
+
+---
+
+## 🔌 API Reference
+
+FlashForm connects to **Google's Gemini Interactions API** (`@google/genai`, `client.interactions.create`) strictly from server-side **Next.js App Router REST API routes** (23 endpoints total — 14 AI-powered). All keys stay on the server; outputs are validated with Zod (`z.toJSONSchema`).
+
+### Auth & Workspace Settings
+| Route | Purpose |
+|---|---|
+| `POST /api/signup` | Create business account (`scrypt` password hash, logo, brand colour) |
+| `POST /api/login` | Sign in with business email + password or `DEMO_PASSWORD` |
+| `POST /api/logout` | Clear HMAC-signed session cookie |
+| `GET / PATCH /api/settings` | Read or update business profile, logo, brand colour, and Google review URL |
+
+### Owner Forms, Responses & Exports
+| Route | Purpose |
+|---|---|
+| `GET / POST /api/forms` | List or create forms |
+| `GET / PATCH / DELETE /api/forms/[id]` | Manage a single form, expiry, response limit, and open/closed state |
+| `GET /api/forms/[id]/responses` | Fetch saved responses for a form |
+| `GET /api/forms/[id]/export` | Export responses as CSV or Excel (`.xls`) with formula-injection protection |
+
+### Owner AI APIs (Login Required · Gemini Interactions API)
+| Route | Purpose |
+|---|---|
+| `POST /api/ai/onboarding` | Preview an AI-tailored starter form during business signup |
+| `POST /api/ai/generate-form` | Describe-to-form draft from a single sentence |
+| `POST /api/ai/photo-to-form` | Photo-to-form draft from a paper form image (`<= 3 MB`, not stored) |
+| `POST /api/ai/improve-form` | Suggest up to 3 clearer or missing questions |
+| `POST /api/ai/rewrite-tone` | Rewrite form text as friendly or formal with preview |
+| `POST /api/forms/[id]/insights` | Summarize up to 100 responses (email & phone redacted) |
+| `POST /api/forms/[id]/ask` | Answer owner questions strictly from saved responses |
+| `POST /api/forms/[id]/actions` | Turn responses into a checkable, prioritized action list |
+| `POST /api/responses/[id]/analyze` | Retry translation, sentiment, and urgency triage on a response |
+| `POST /api/responses/[id]/reply-draft` | Draft an editable reply in the customer's language (never auto-sent) |
+
+### Public Respondent APIs (No Account Needed · Rate-Limited)
+| Route | Purpose |
+|---|---|
+| `POST /api/public/[token]/submit` | Validate and save submission atomically (enforces expiry & limit) |
+| `POST /api/public/[token]/translate` | Live-translate form title, description, questions, options, and chat |
+| `POST /api/public/[token]/autofill` | One-by-one Chat-to-Fill assistant (disabled on `review` forms) |
+| `POST /api/public/[token]/follow-up` | One optional clarifying question for vague text answers (with Skip) |
+| `POST /api/public/[token]/transcribe` | Voice-to-text answer transcription (audio never stored) |
 
 ---
 
