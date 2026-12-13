@@ -43,6 +43,23 @@ Small sellers (bakeries, salons, event organizers, freelancers) lose orders and 
 
 ---
 
+## 🌟 Why FlashForm? (Benefits for Business & Personal Use)
+
+FlashForm replaces messy chat threads and clunky form builders with one fast, AI-assisted workflow — so anyone can **create, share, fill, and understand** a form in seconds.
+
+### 🏪 For Small Businesses
+- **Capture orders & bookings cleanly:** Bakeries, salons, car sellers, and freelancers collect structured orders, dates, and preferences via one link or QR code.
+- **Stop managing dead links:** Forms automatically close at a set expiry date/time or response limit.
+- **Break language barriers:** Customers fill forms in their own language; owners get English translations, sentiment, and urgency flags automatically.
+- **Save hours reading responses:** Generate AI summaries, checkable action lists, editable reply drafts, and CSV/Excel exports in one click.
+
+### 👤 For Personal & Community Use
+- **Event RSVPs & meetups:** Spin up a registration form in one sentence and close it once seats are full.
+- **Group orders & polls:** Collect preferences for team lunches, gifts, or trips without losing messages in group chats.
+- **Zero friction for guests:** Anyone can open the link on their phone with **no account needed**, reply using **Chat-to-Fill**, or dictate **voice answers**.
+
+---
+
 ## 🏗️ System Architecture
 
 ```mermaid
@@ -73,9 +90,14 @@ flowchart LR
 
 ---
 
-## 🤖 How Gemini Is Used
+## 🤖 How Google Gemini API Powers FlashForm
 
-All AI calls run strictly on the server via `@google/genai` (`client.interactions.create`) with Zod-derived JSON schemas (`z.toJSONSchema`), no slow `429` retry backoff, and instant fallback (`gemini-3.8-flash` → `gemini-3.5-flash-lite`):
+All AI features run securely on the server through **Google's Gemini Interactions API** (`@google/genai`, `client.interactions.create`) with Zod-derived JSON schemas (`z.toJSONSchema`), no slow `429` retry backoff, and instant fallback (`gemini-3.8-flash` → `gemini-3.5-flash-lite`).
+
+**Why the Google Gemini API is essential here:**
+- **One API for text, vision, audio & translation:** Generates forms from one sentence, reads paper-form photos, transcribes voice answers, and translates live between languages without juggling multiple AI vendors.
+- **Reliable structured outputs:** JSON schemas ensure every draft form, triage flag, insight summary, and action item matches our exact app format before rendering.
+- **Speed & resilience:** Automatic fallback keeps forms fast, and responses are always saved *before* background AI analysis runs — so nothing is ever lost.
 
 | Feature | Endpoint | What It Does |
 |---|---|---|
