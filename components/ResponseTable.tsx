@@ -100,6 +100,12 @@ export function ResponseTable({
           >
             Export CSV
           </a>
+          <a
+            href={`/api/forms/${form.id}/export?format=excel`}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Export Excel
+          </a>
           <Link
             href={`/forms/${form.id}/insights`}
             className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"

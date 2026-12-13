@@ -5,7 +5,7 @@ import { getFormById, listResponses } from "@/lib/forms";
 
 const uuidSchema = z.string().uuid();
 
-function sanitizeCsvCell(value: unknown): string {
+function normalizeCell(value: unknown): string {
   let str = "";
   if (value === undefined || value === null) {
     str = "";
@@ -18,15 +18,60 @@ function sanitizeCsvCell(value: unknown): string {
   if (/^[=+\-@]/.test(str)) {
     str = `'${str}`;
   }
+  return str;
+}
 
+function sanitizeCsvCell(value: unknown): string {
+  const str = normalizeCell(value);
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
 }
 
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function buildExcelXml(headers: string[], rows: unknown[][], sheetName: string): string {
+  const safeSheet = escapeXml(sheetName.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Responses");
+  const headerXml = `<Row>${headers
+    .map((h) => `<Cell ss:StyleID="Header"><Data ss:Type="String">${escapeXml(normalizeCell(h))}</Data></Cell>`)
+    .join("")}</Row>`;
+
+  const bodyXml = rows
+    .map(
+      (r) =>
+        `<Row>${r
+          .map(
+            (cell) =>
+              `<Cell><Data ss:Type="String">${escapeXml(normalizeCell(cell))}</Data></Cell>`
+          )
+          .join("")}</Row>`
+    )
+    .join("");
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<?mso-application progid="Excel.Sheet"?>',
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">',
+    "<Styles>",
+    '<Style ss:ID="Header"><Font ss:Bold="1"/><Interior ss:Color="#EEF2FF" ss:Pattern="Solid"/></Style>',
+    "</Styles>",
+    `<Worksheet ss:Name="${safeSheet}">`,
+    `<Table>${headerXml}${bodyXml}</Table>`,
+    "</Worksheet>",
+    "</Workbook>",
+  ].join("");
+}
+
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   if (!(await isOwnerAuthenticated())) {
@@ -56,27 +101,43 @@ export async function GET(
     ...form.questions.flatMap((q) => [q.label, `${q.label} (English AI)`]),
   ];
 
-  const lines = [headers.map(sanitizeCsvCell).join(",")];
+  const rows = responses.map((r) => [
+    r.created_at,
+    r.rating ?? "",
+    r.ai_status,
+    r.language ?? "",
+    r.sentiment ?? "",
+    r.urgent ? "YES" : "NO",
+    r.urgent_reason ?? "",
+    ...form.questions.flatMap((q) => [
+      r.answers[q.id] ?? "",
+      r.translation?.[q.id] ?? "",
+    ]),
+  ]);
 
-  for (const r of responses) {
-    const row = [
-      r.created_at,
-      r.rating ?? "",
-      r.ai_status,
-      r.language ?? "",
-      r.sentiment ?? "",
-      r.urgent ? "YES" : "NO",
-      r.urgent_reason ?? "",
-      ...form.questions.flatMap((q) => [
-        r.answers[q.id] ?? "",
-        r.translation?.[q.id] ?? "",
-      ]),
-    ];
-    lines.push(row.map(sanitizeCsvCell).join(","));
+  const slug =
+    form.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "responses";
+
+  const format = request.nextUrl.searchParams.get("format");
+  if (format === "excel") {
+    const xml = buildExcelXml(headers, rows, form.title);
+    return new NextResponse(xml, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/vnd.ms-excel; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${slug}-responses.xls"`,
+      },
+    });
   }
 
+  const lines = [
+    headers.map(sanitizeCsvCell).join(","),
+    ...rows.map((row) => row.map(sanitizeCsvCell).join(",")),
+  ];
   const csvBody = `\uFEFF${lines.join("\r\n")}`;
-  const slug = form.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "responses";
 
   return new NextResponse(csvBody, {
     status: 200,
