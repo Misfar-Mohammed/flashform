@@ -190,6 +190,31 @@ export const aiAskResponsesSchema = z.object({
   found_in_data: z.boolean(),
 });
 
+export const improveFormInputSchema = z.object({
+  title: z.string().trim().min(1).max(160),
+  description: z.string().trim().max(1000).default(""),
+  kind: formKindSchema.default("form"),
+  questions: z.array(questionSchema).max(30),
+});
+
+export const aiImproveFormSchema = z.object({
+  suggestions: z
+    .array(
+      z.object({
+        action: z.enum(["add", "edit"]),
+        target_question_id: z.string().nullable(),
+        reason: z.string().trim().min(1).max(240),
+        question: z.object({
+          type: z.enum(QUESTION_TYPES),
+          label: z.string().trim().min(1).max(200),
+          required: z.boolean(),
+          options: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
+        }),
+      })
+    )
+    .max(3),
+});
+
 export const submitPayloadSchema = z.object({
   submissionKey: z.string().uuid("Invalid submission key"),
   answers: z.record(z.string(), z.unknown()),

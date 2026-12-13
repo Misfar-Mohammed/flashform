@@ -179,3 +179,25 @@ export function buildAskResponsesPrompt(
     JSON.stringify(responses),
   ].join("\n");
 }
+
+export function buildImproveFormPrompt(
+  title: string,
+  description: string,
+  kind: "form" | "review",
+  questions: Question[]
+): string {
+  return [
+    `Form title: ${title}`,
+    `Form description: ${description || "(none)"}`,
+    `Form kind: ${kind}`,
+    "",
+    "Review the current questions and suggest up to 3 concrete improvements (such as clarifying an unclear question or adding an important missing question).",
+    "For action='edit', set target_question_id to the exact id of the existing question to improve.",
+    "For action='add', set target_question_id to null.",
+    "Only include `options` for single_choice or multi_choice questions.",
+    "Do not ask for passwords, card/bank details, or government IDs.",
+    "",
+    "Current questions (JSON):",
+    JSON.stringify(questions),
+  ].join("\n");
+}

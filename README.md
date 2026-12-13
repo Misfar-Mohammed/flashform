@@ -24,10 +24,11 @@ FlashForm uses the official `@google/genai` SDK strictly on the server with stru
 - **AI Onboarding (`POST /api/ai/onboarding` & `POST /api/signup`):** Generates a tailored starter draft form from the new business's name, industry, and goal during signup.
 - **Describe to Form (`POST /api/ai/generate-form`):** Turns a one-sentence description into a 3–10 question editable draft with server-assigned IDs and sensitive-field filtering.
 - **Response Translation & Triage (`after()` + `POST /api/responses/[id]/analyze`):** Saves the response first, then detects language, translates answers to English, classifies sentiment, and flags urgent items (safety issues, complaints, or deadlines within 48 hours).
-- **Insights Summary (`POST /api/forms/[id]/insights`):** Summarizes up to 100 recent responses (excluding contact fields) into themes, complaints, and suggested owner actions.
+- **Insights Summary & Ask Your Responses (`POST /api/forms/[id]/insights`, `POST /api/forms/[id]/ask`):** Summarizes up to 100 recent responses (excluding contact fields) into themes, complaints, and suggested owner actions, and lets the owner ask natural-language questions answered strictly from saved responses.
+- **Improve My Form (`POST /api/ai/improve-form`):** Suggests up to 3 improvements in the editor (clarifying or adding missing questions) that only apply when the owner clicks **Apply**.
 - **Smart Follow-up (`POST /api/public/[token]/follow-up`):** Checks if a text answer is vague and asks at most one optional clarifying question.
 - **Quick-fill with AI (`POST /api/public/[token]/autofill`):** Lets respondents paste a natural message in any language to pre-fill standard (`form`) fields for review before submitting (disabled on `review` forms to comply with review policy).
-- **Private Reply Draft (`POST /api/responses/[id]/reply-draft`):** Drafts an editable private reply for the owner without sending anything automatically.
+- **Private Reply Draft (`POST /api/responses/[id]/reply-draft`):** Drafts an editable private reply in the customer's language with a Copy button without promising refunds, prices, or dates, and without sending anything automatically.
 
 ## Tech Stack
 

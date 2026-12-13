@@ -76,6 +76,69 @@ export function FormEditor({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const [improving, setImproving] = useState(false);
+  const [improveError, setImproveError] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<
+    Array<{
+      action: "add" | "edit";
+      target_question_id: string | null;
+      reason: string;
+      question: Omit<Question, "id">;
+    }>
+  >([]);
+
+  async function handleImproveWithAi() {
+    setImproveError(null);
+    setImproving(true);
+    try {
+      const res = await fetch("/api/ai/improve-form", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim() || "Untitled Form",
+          description: description.trim(),
+          kind,
+          questions,
+        }),
+      });
+      const data = (await res.json()) as {
+        suggestions?: typeof suggestions;
+        error?: string;
+      };
+      if (!res.ok || !data.suggestions) {
+        setImproveError(data.error ?? "Could not generate AI suggestions");
+        return;
+      }
+      setSuggestions(data.suggestions);
+    } catch {
+      setImproveError("Network error while analyzing form");
+    } finally {
+      setImproving(false);
+    }
+  }
+
+  function applySuggestion(idx: number) {
+    const item = suggestions[idx];
+    if (!item) return;
+
+    if (item.action === "edit" && item.target_question_id) {
+      setQuestions((prev) =>
+        prev.map((q) =>
+          q.id === item.target_question_id
+            ? { ...item.question, id: q.id }
+            : q
+        )
+      );
+    } else {
+      setQuestions((prev) => [
+        ...prev,
+        { ...item.question, id: makeClientQuestionId() },
+      ]);
+    }
+    setSuggestions((prev) => prev.filter((_, i) => i !== idx));
+    setNotice("AI suggestion applied to draft. Click Save changes or Publish when ready.");
+  }
+
   const effectiveStatus = computeEffectiveStatus({
     status: form.status,
     expires_at: fromLocalDatetimeInput(expiresAtInput),
@@ -353,18 +416,89 @@ export function FormEditor({
 
           {/* Questions */}
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-semibold text-slate-900">
                 Questions ({questions.length})
               </h2>
-              <button
-                type="button"
-                onClick={() => addQuestion("short_text")}
-                className="rounded-xl bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100"
-              >
-                + Add question
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={improving}
+                  onClick={handleImproveWithAi}
+                  className="rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                >
+                  {improving ? "Analyzing..." : "Improve with AI"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addQuestion("short_text")}
+                  className="rounded-xl bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100"
+                >
+                  + Add question
+                </button>
+              </div>
             </div>
+
+            {improveError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+              >
+                {improveError}
+              </div>
+            )}
+
+            {suggestions.length > 0 && (
+              <div className="space-y-2.5 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-indigo-800">
+                    AI Suggestions (nothing changes until you click Apply)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSuggestions([])}
+                    className="text-xs text-slate-500 hover:text-slate-700"
+                  >
+                    Dismiss all
+                  </button>
+                </div>
+                {suggestions.map((s, idx) => (
+                  <div
+                    key={idx}
+                    className="flex flex-col gap-2 rounded-xl border border-indigo-100 bg-white p-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="space-y-0.5 text-xs">
+                      <p className="font-semibold text-slate-900">
+                        {s.action === "edit" ? "Improve question:" : "Add question:"}{" "}
+                        {s.question.label}{" "}
+                        <span className="font-normal text-slate-500">
+                          ({TYPE_LABELS[s.question.type]})
+                        </span>
+                      </p>
+                      <p className="text-slate-600">{s.reason}</p>
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => applySuggestion(idx)}
+                        className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700"
+                      >
+                        Apply
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSuggestions((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {questions.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">

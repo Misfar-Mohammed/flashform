@@ -6,6 +6,7 @@ import {
   buildAutofillPrompt,
   buildFollowUpPrompt,
   buildGenerateFormPrompt,
+  buildImproveFormPrompt,
   buildInsightsPrompt,
   buildOnboardingPrompt,
   buildReplyDraftPrompt,
@@ -15,6 +16,7 @@ import {
   aiAskResponsesSchema,
   aiFollowUpSchema,
   aiGeneratedFormSchema,
+  aiImproveFormSchema,
   aiInsightsSchema,
   aiReplyDraftSchema,
   type Question,
@@ -382,4 +384,56 @@ export async function askResponsesWithGemini(
     responses
   );
   return callStructuredGemini(input, aiAskResponsesSchema);
+}
+
+export interface FormImprovementSuggestion {
+  action: "add" | "edit";
+  target_question_id: string | null;
+  reason: string;
+  question: Omit<Question, "id">;
+}
+
+export async function improveFormWithGemini(
+  title: string,
+  description: string,
+  kind: "form" | "review",
+  questions: Question[]
+): Promise<FormImprovementSuggestion[]> {
+  const input = buildImproveFormPrompt(title, description, kind, questions);
+  const res = await callStructuredGemini(input, aiImproveFormSchema);
+
+  const validIds = new Set(questions.map((q) => q.id));
+  const out: FormImprovementSuggestion[] = [];
+
+  for (const item of res.suggestions.slice(0, 3)) {
+    if (SENSITIVE_FIELD_PATTERN.test(item.question.label)) continue;
+    const isChoice =
+      item.question.type === "single_choice" || item.question.type === "multi_choice";
+    const options = isChoice
+      ? (item.question.options ?? []).map((o) => o.trim()).filter(Boolean)
+      : undefined;
+    const normalizedType =
+      isChoice && (!options || options.length === 0) ? "short_text" : item.question.type;
+
+    const action =
+      item.action === "edit" && item.target_question_id && validIds.has(item.target_question_id)
+        ? "edit"
+        : "add";
+
+    out.push({
+      action,
+      target_question_id: action === "edit" ? item.target_question_id : null,
+      reason: item.reason.trim(),
+      question: {
+        type: normalizedType,
+        label: item.question.label.trim(),
+        required: item.question.required,
+        ...(normalizedType === "single_choice" || normalizedType === "multi_choice"
+          ? { options }
+          : {}),
+      },
+    });
+  }
+
+  return out;
 }
