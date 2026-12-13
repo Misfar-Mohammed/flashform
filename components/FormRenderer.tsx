@@ -57,6 +57,64 @@ export function FormRenderer({
     Array<{ role: "ai" | "user"; text: string }>
   >([]);
 
+  const [selectedLanguage, setSelectedLanguage] = useState("Original");
+  const [translatingForm, setTranslatingForm] = useState(false);
+  const [translateError, setTranslateError] = useState<string | null>(null);
+  const [translatedForm, setTranslatedForm] = useState<{
+    title: string;
+    description: string;
+    questions: Record<string, { label: string; options?: string[] }>;
+    chat_greeting: string;
+  } | null>(null);
+
+  async function handleLanguageChange(lang: string) {
+    setSelectedLanguage(lang);
+    setTranslateError(null);
+    if (lang === "Original" || previewOnly || !token) {
+      setTranslatedForm(null);
+      return;
+    }
+
+    setTranslatingForm(true);
+    try {
+      const res = await fetch(`/api/public/${encodeURIComponent(token)}/translate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetLanguage: lang }),
+      });
+      const data = (await res.json()) as {
+        translated?: {
+          title: string;
+          description: string;
+          questions: Array<{ id: string; label: string; options?: string[] }>;
+          chat_greeting: string;
+        };
+        error?: string;
+      };
+      if (!res.ok || !data.translated) {
+        setTranslateError(data.error ?? "Could not translate form.");
+        return;
+      }
+      const qMap: Record<string, { label: string; options?: string[] }> = {};
+      for (const item of data.translated.questions) {
+        qMap[item.id] = { label: item.label, options: item.options };
+      }
+      setTranslatedForm({
+        title: data.translated.title,
+        description: data.translated.description,
+        questions: qMap,
+        chat_greeting: data.translated.chat_greeting,
+      });
+      if (autofillOpen) {
+        setAutofillChat([{ role: "ai", text: data.translated.chat_greeting }]);
+      }
+    } catch {
+      setTranslateError("Network error while translating form.");
+    } finally {
+      setTranslatingForm(false);
+    }
+  }
+
   const [recordingId, setRecordingId] = useState<string | null>(null);
   const [transcribingId, setTranscribingId] = useState<string | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
@@ -173,23 +231,32 @@ export function FormRenderer({
     setAutofillOpen((prev) => {
       const next = !prev;
       if (next && autofillChat.length === 0) {
-        const firstUnanswered =
-          questions.find((q) => {
-            const v = answers[q.id];
-            return v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
-          }) ?? questions[0];
-        const optionsHint =
-          firstUnanswered?.options && firstUnanswered.options.length > 0
-            ? ` (Options: ${firstUnanswered.options.join(", ")})`
-            : "";
-        setAutofillChat([
-          {
-            role: "ai",
-            text: firstUnanswered
-              ? `Hi! I'll ask you one question at a time to fill this form. Question 1: ${firstUnanswered.label}${optionsHint}`
-              : "Hi! Tell me your details and I will fill the form for you.",
-          },
-        ]);
+        if (translatedForm?.chat_greeting) {
+          setAutofillChat([{ role: "ai", text: translatedForm.chat_greeting }]);
+        } else {
+          const firstUnanswered =
+            questions.find((q) => {
+              const v = answers[q.id];
+              return (
+                v === undefined ||
+                v === null ||
+                v === "" ||
+                (Array.isArray(v) && v.length === 0)
+              );
+            }) ?? questions[0];
+          const optionsHint =
+            firstUnanswered?.options && firstUnanswered.options.length > 0
+              ? ` (Options: ${firstUnanswered.options.join(", ")})`
+              : "";
+          setAutofillChat([
+            {
+              role: "ai",
+              text: firstUnanswered
+                ? `Hi! I'll ask you one question at a time to fill this form. Question 1: ${firstUnanswered.label}${optionsHint}`
+                : "Hi! Tell me your details and I will fill the form for you.",
+            },
+          ]);
+        }
       }
       return next;
     });
@@ -208,7 +275,11 @@ export function FormRenderer({
       const res = await fetch(`/api/public/${encodeURIComponent(token)}/autofill`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: msg, currentAnswers: answers }),
+        body: JSON.stringify({
+          message: msg,
+          currentAnswers: answers,
+          ...(selectedLanguage !== "Original" ? { preferredLanguage: selectedLanguage } : {}),
+        }),
       });
       const data = (await res.json()) as {
         answers?: Record<string, string | string[] | number>;
@@ -388,6 +459,8 @@ export function FormRenderer({
         : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20"
     }`;
 
+    const displayLabel = translatedForm?.questions[q.id]?.label ?? q.label;
+    const displayOptions = translatedForm?.questions[q.id]?.options;
     const canRecordVoice =
       !previewOnly && (q.type === "short_text" || q.type === "long_text");
 
@@ -395,7 +468,7 @@ export function FormRenderer({
       <div key={q.id}>
         <div className="flex items-center justify-between gap-2">
           <label className="block text-sm font-medium text-slate-900">
-            {q.label}
+            {displayLabel}
             {q.required && <span className="ml-1 text-rose-600">*</span>}
           </label>
           {canRecordVoice && (
@@ -494,8 +567,9 @@ export function FormRenderer({
 
         {q.type === "single_choice" && (
           <div className="mt-2 space-y-2">
-            {(q.options ?? []).map((opt) => {
+            {(q.options ?? []).map((opt, idx) => {
               const selected = answers[q.id] === opt;
+              const optLabel = displayOptions?.[idx] ?? opt;
               return (
                 <label
                   key={opt}
@@ -513,7 +587,7 @@ export function FormRenderer({
                     disabled={previewOnly}
                     className="h-4 w-4 accent-indigo-600"
                   />
-                  <span>{opt}</span>
+                  <span>{optLabel}</span>
                 </label>
               );
             })}
@@ -522,9 +596,10 @@ export function FormRenderer({
 
         {q.type === "multi_choice" && (
           <div className="mt-2 space-y-2">
-            {(q.options ?? []).map((opt) => {
+            {(q.options ?? []).map((opt, idx) => {
               const current = Array.isArray(answers[q.id]) ? (answers[q.id] as string[]) : [];
               const selected = current.includes(opt);
+              const optLabel = displayOptions?.[idx] ?? opt;
               return (
                 <label
                   key={opt}
@@ -541,7 +616,7 @@ export function FormRenderer({
                     disabled={previewOnly}
                     className="h-4 w-4 rounded accent-indigo-600"
                   />
-                  <span>{opt}</span>
+                  <span>{optLabel}</span>
                 </label>
               );
             })}
@@ -586,28 +661,63 @@ export function FormRenderer({
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
       <div className="border-b border-slate-100 pb-5">
-        <div className="flex items-center gap-3">
-          {logoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={logoUrl}
-              alt={`${businessName} logo`}
-              className="h-9 w-9 rounded-lg border border-slate-100 object-cover"
-            />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            {logoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={logoUrl}
+                alt={`${businessName} logo`}
+                className="h-9 w-9 rounded-lg border border-slate-100 object-cover"
+              />
+            )}
+            <p
+              className="text-xs font-semibold uppercase tracking-wide"
+              style={{ color: safeAccent }}
+            >
+              {businessName}
+            </p>
+          </div>
+          {!previewOnly && token && (
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="form-lang" className="text-xs text-slate-500">
+                Language:
+              </label>
+              <select
+                id="form-lang"
+                disabled={translatingForm}
+                value={selectedLanguage}
+                onChange={(e) => handleLanguageChange(e.target.value)}
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none disabled:opacity-50"
+              >
+                <option value="Original">Original</option>
+                <option value="Indonesian">Bahasa Indonesia</option>
+                <option value="Malay">Bahasa Melayu</option>
+                <option value="Spanish">Español</option>
+                <option value="French">Français</option>
+                <option value="Arabic">العربية</option>
+                <option value="Chinese">中文</option>
+                <option value="Japanese">日本語</option>
+                <option value="Tamil">தமிழ்</option>
+                <option value="Hindi">हिन्दी</option>
+              </select>
+            </div>
           )}
-          <p
-            className="text-xs font-semibold uppercase tracking-wide"
-            style={{ color: safeAccent }}
-          >
-            {businessName}
-          </p>
         </div>
+        {translatingForm && (
+          <p className="mt-2 text-xs font-medium text-indigo-600">Translating form with AI...</p>
+        )}
+        {translateError && (
+          <p className="mt-2 text-xs text-rose-600" role="alert">
+            {translateError}
+          </p>
+        )}
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-          {title || "Untitled Form"}
+          {translatedForm?.title || title || "Untitled Form"}
         </h1>
-        {description && (
+        {(translatedForm?.description || description) && (
           <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-600">
-            {description}
+            {translatedForm?.description ?? description}
           </p>
         )}
       </div>

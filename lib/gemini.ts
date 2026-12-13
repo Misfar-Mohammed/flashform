@@ -12,6 +12,7 @@ import {
   buildOnboardingPrompt,
   buildReplyDraftPrompt,
   buildRewriteTonePrompt,
+  buildTranslateFormPrompt,
   SYSTEM_INSTRUCTION,
 } from "@/lib/prompts";
 import {
@@ -24,6 +25,7 @@ import {
   aiReplyDraftSchema,
   aiRewriteToneSchema,
   aiTranscribeSchema,
+  aiTranslateFormSchema,
   type Question,
 } from "@/lib/schemas";
 import { generateQuestionId } from "@/lib/forms";
@@ -270,13 +272,20 @@ const geminiAutofillWireSchema = z.object({
 export async function autofillFormWithGemini(
   questions: Question[],
   userMessage: string,
-  currentAnswers: Record<string, unknown> = {}
+  currentAnswers: Record<string, unknown> = {},
+  preferredLanguage?: string
 ): Promise<{
   answers: Record<string, string | string[] | number>;
   assistantReply: string;
 }> {
   const todayIsoDate = new Date().toISOString().slice(0, 10);
-  const input = buildAutofillPrompt(questions, userMessage, todayIsoDate, currentAnswers);
+  const input = buildAutofillPrompt(
+    questions,
+    userMessage,
+    todayIsoDate,
+    currentAnswers,
+    preferredLanguage
+  );
   const wire = await callStructuredGemini(input, geminiAutofillWireSchema);
 
   const byId = new Map(questions.map((q) => [q.id, q]));
@@ -561,4 +570,14 @@ export async function rewriteFormToneWithGemini(
 ) {
   const input = buildRewriteTonePrompt(tone, title, description, questions);
   return callStructuredGemini(input, aiRewriteToneSchema);
+}
+
+export async function translateFormWithGemini(
+  targetLanguage: string,
+  title: string,
+  description: string,
+  questions: Question[]
+) {
+  const input = buildTranslateFormPrompt(targetLanguage, title, description, questions);
+  return callStructuredGemini(input, aiTranslateFormSchema);
 }

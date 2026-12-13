@@ -267,6 +267,23 @@ export const aiRewriteToneSchema = z.object({
   ),
 });
 
+export const translateFormInputSchema = z.object({
+  targetLanguage: z.string().trim().min(2).max(60),
+});
+
+export const aiTranslateFormSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(1200),
+  questions: z.array(
+    z.object({
+      id: z.string().min(1),
+      label: z.string().trim().min(1).max(240),
+      options: z.array(z.string().trim().min(1).max(160)).optional(),
+    })
+  ),
+  chat_greeting: z.string().trim().min(1).max(400),
+});
+
 export const submitPayloadSchema = z.object({
   submissionKey: z.string().uuid("Invalid submission key"),
   answers: z.record(z.string(), z.unknown()),

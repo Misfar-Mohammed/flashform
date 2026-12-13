@@ -7,6 +7,7 @@ import { checkPublicRateLimit } from "@/lib/rate-limit";
 const autofillInputSchema = z.object({
   message: z.string().trim().min(1, "Write a short message to auto-fill").max(1000),
   currentAnswers: z.record(z.string(), z.unknown()).optional(),
+  preferredLanguage: z.string().trim().max(60).optional(),
 });
 
 export async function POST(
@@ -54,7 +55,8 @@ export async function POST(
     const result = await autofillFormWithGemini(
       form.questions,
       parsed.data.message,
-      parsed.data.currentAnswers ?? {}
+      parsed.data.currentAnswers ?? {},
+      parsed.data.preferredLanguage
     );
     return NextResponse.json(result);
   } catch (err) {

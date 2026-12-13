@@ -105,7 +105,8 @@ export function buildAutofillPrompt(
   questions: Question[],
   userMessage: string,
   todayIsoDate: string,
-  currentAnswers: Record<string, unknown> = {}
+  currentAnswers: Record<string, unknown> = {},
+  preferredLanguage?: string
 ): string {
   const schemaSummary = questions.map((q) => ({
     id: q.id,
@@ -118,13 +119,16 @@ export function buildAutofillPrompt(
 
   return [
     `Today's date (UTC): ${todayIsoDate}`,
+    preferredLanguage
+      ? `Preferred conversation language: ${preferredLanguage}. Write assistant_reply in ${preferredLanguage}.`
+      : "Write assistant_reply in the respondent's language.",
     "You are helping a respondent fill out a form one question at a time.",
     "1. Extract field values from the respondent's message into `entries` (only for fields clearly mentioned; do not invent details).",
     "2. For date fields, format as YYYY-MM-DD when possible (e.g. 'tomorrow' relative to today's date).",
-    "3. For single_choice or multi_choice, only use values from that question's options list.",
+    "3. For single_choice or multi_choice, only use the exact canonical values from that question's options list.",
     "4. For number fields, return a plain numeric string (e.g. '2').",
-    "5. In `assistant_reply`, write a short friendly reply in the respondent's language:",
-    "   - Briefly confirm what you filled, then ask ONLY ONE next unanswered question from the form (in order, skipping any that already have a value). If that question has options, include them.",
+    "5. In `assistant_reply`, write a short friendly reply:",
+    "   - Briefly confirm what you filled, then ask ONLY ONE next unanswered question from the form (in order, skipping any that already have a value). If that question has options, translate/mention them naturally.",
     "   - Never ask multiple questions at once.",
     "   - If every question now has a value, say that all fields are filled and ask them to review and click Submit.",
     "",
@@ -256,5 +260,31 @@ export function buildRewriteTonePrompt(
     "",
     "Input (JSON):",
     JSON.stringify({ title, description, questions }),
+  ].join("\n");
+}
+
+export function buildTranslateFormPrompt(
+  targetLanguage: string,
+  title: string,
+  description: string,
+  questions: Question[]
+): string {
+  return [
+    `Translate the form title, description, question labels, and choice options into ${targetLanguage}.`,
+    "Keep every question id unchanged and preserve the exact order and count of options.",
+    "Also write `chat_greeting`: a short friendly greeting in " +
+      targetLanguage +
+      " telling the user you will ask one question at a time, and asking ONLY the first question.",
+    "",
+    "Input (JSON):",
+    JSON.stringify({
+      title,
+      description,
+      questions: questions.map((q) => ({
+        id: q.id,
+        label: q.label,
+        ...(q.options ? { options: q.options } : {}),
+      })),
+    }),
   ].join("\n");
 }
