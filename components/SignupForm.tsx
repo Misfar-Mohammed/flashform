@@ -121,7 +121,7 @@ export function SignupForm() {
         setSubmitting(false);
         return;
       }
-      router.push(data.starterFormId ? `/forms/${data.starterFormId}/edit` : "/dashboard");
+      router.push("/dashboard");
       router.refresh();
     } catch {
       setError("Network error while creating account");
