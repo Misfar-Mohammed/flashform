@@ -30,7 +30,9 @@ export function getSql() {
   return globalForDb.flashformSql;
 }
 
-export const sql = new Proxy({} as ReturnType<typeof postgres>, {
+const proxyTarget = (() => {}) as unknown as ReturnType<typeof postgres>;
+
+export const sql = new Proxy(proxyTarget, {
   apply(_target, _thisArg, args) {
     return (getSql() as unknown as (...a: unknown[]) => unknown)(...args);
   },
