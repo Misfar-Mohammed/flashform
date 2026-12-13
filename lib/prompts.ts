@@ -230,3 +230,24 @@ export function buildActionListPrompt(
     JSON.stringify(responses),
   ].join("\n");
 }
+
+export function buildRewriteTonePrompt(
+  tone: "friendly" | "formal",
+  title: string,
+  description: string,
+  questions: Array<{ id: string; label: string }>
+): string {
+  const toneDesc =
+    tone === "friendly"
+      ? "warm, approachable, and conversational for small business customers"
+      : "polished, professional, and formal";
+
+  return [
+    `Rewrite the form title, description, and each question label in a ${toneDesc} tone.`,
+    "Keep the exact same meaning and keep every question id unchanged.",
+    "Do not invent promises, prices, or policies.",
+    "",
+    "Input (JSON):",
+    JSON.stringify({ title, description, questions }),
+  ].join("\n");
+}

@@ -11,6 +11,7 @@ import {
   buildInsightsPrompt,
   buildOnboardingPrompt,
   buildReplyDraftPrompt,
+  buildRewriteTonePrompt,
   SYSTEM_INSTRUCTION,
 } from "@/lib/prompts";
 import {
@@ -21,6 +22,7 @@ import {
   aiImproveFormSchema,
   aiInsightsSchema,
   aiReplyDraftSchema,
+  aiRewriteToneSchema,
   aiTranscribeSchema,
   type Question,
 } from "@/lib/schemas";
@@ -544,4 +546,14 @@ export async function generateActionListWithGemini(
   const todayIsoDate = new Date().toISOString().slice(0, 10);
   const input = buildActionListPrompt(formTitle, todayIsoDate, questions, responses);
   return callStructuredGemini(input, aiActionListSchema);
+}
+
+export async function rewriteFormToneWithGemini(
+  tone: "friendly" | "formal",
+  title: string,
+  description: string,
+  questions: Array<{ id: string; label: string }>
+) {
+  const input = buildRewriteTonePrompt(tone, title, description, questions);
+  return callStructuredGemini(input, aiRewriteToneSchema);
 }

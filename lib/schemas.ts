@@ -242,6 +242,31 @@ export const aiActionListSchema = z.object({
     .max(20),
 });
 
+export const rewriteToneInputSchema = z.object({
+  tone: z.enum(["friendly", "formal"]),
+  title: z.string().trim().min(1).max(160),
+  description: z.string().trim().max(1000).default(""),
+  questions: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(64),
+        label: z.string().trim().min(1).max(200),
+      })
+    )
+    .max(30),
+});
+
+export const aiRewriteToneSchema = z.object({
+  title: z.string().trim().min(1).max(160),
+  description: z.string().trim().max(1000),
+  questions: z.array(
+    z.object({
+      id: z.string().min(1),
+      label: z.string().trim().min(1).max(200),
+    })
+  ),
+});
+
 export const submitPayloadSchema = z.object({
   submissionKey: z.string().uuid("Invalid submission key"),
   answers: z.record(z.string(), z.unknown()),

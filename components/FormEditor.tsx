@@ -139,6 +139,61 @@ export function FormEditor({
     setNotice("AI suggestion applied to draft. Click Save changes or Publish when ready.");
   }
 
+  const [rewritingTone, setRewritingTone] = useState<"friendly" | "formal" | null>(null);
+  const [toneError, setToneError] = useState<string | null>(null);
+  const [tonePreview, setTonePreview] = useState<{
+    tone: "friendly" | "formal";
+    title: string;
+    description: string;
+    questions: Array<{ id: string; label: string }>;
+  } | null>(null);
+
+  async function handleRewriteTone(tone: "friendly" | "formal") {
+    setToneError(null);
+    setRewritingTone(tone);
+    try {
+      const res = await fetch("/api/ai/rewrite-tone", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tone,
+          title: title.trim() || "Untitled Form",
+          description: description.trim(),
+          questions: questions.map((q) => ({ id: q.id, label: q.label })),
+        }),
+      });
+      const data = (await res.json()) as {
+        rewrite?: {
+          title: string;
+          description: string;
+          questions: Array<{ id: string; label: string }>;
+        };
+        error?: string;
+      };
+      if (!res.ok || !data.rewrite) {
+        setToneError(data.error ?? "Could not rewrite tone");
+        return;
+      }
+      setTonePreview({ tone, ...data.rewrite });
+    } catch {
+      setToneError("Network error while rewriting tone");
+    } finally {
+      setRewritingTone(null);
+    }
+  }
+
+  function applyTonePreview() {
+    if (!tonePreview) return;
+    setTitle(tonePreview.title);
+    setDescription(tonePreview.description);
+    const labelMap = new Map(tonePreview.questions.map((q) => [q.id, q.label]));
+    setQuestions((prev) =>
+      prev.map((q) => ({ ...q, label: labelMap.get(q.id) ?? q.label }))
+    );
+    setTonePreview(null);
+    setNotice("AI tone rewrite applied to draft. Click Save changes or Publish when ready.");
+  }
+
   const effectiveStatus = computeEffectiveStatus({
     status: form.status,
     expires_at: fromLocalDatetimeInput(expiresAtInput),
@@ -343,7 +398,71 @@ export function FormEditor({
         <div className="space-y-6 lg:col-span-7">
           {/* General settings */}
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <h2 className="text-base font-semibold text-slate-900">Form details & limits</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-slate-900">Form details &amp; limits</h2>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={rewritingTone !== null}
+                  onClick={() => handleRewriteTone("friendly")}
+                  className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                >
+                  {rewritingTone === "friendly" ? "Rewriting..." : "Friendly tone (AI)"}
+                </button>
+                <button
+                  type="button"
+                  disabled={rewritingTone !== null}
+                  onClick={() => handleRewriteTone("formal")}
+                  className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                >
+                  {rewritingTone === "formal" ? "Rewriting..." : "Formal tone (AI)"}
+                </button>
+              </div>
+            </div>
+
+            {toneError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs text-rose-700"
+              >
+                {toneError}
+              </div>
+            )}
+
+            {tonePreview && (
+              <div className="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-indigo-800">
+                    AI {tonePreview.tone === "friendly" ? "Friendly" : "Formal"} Tone Preview
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={applyTonePreview}
+                      className="rounded-lg bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700"
+                    >
+                      Apply
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTonePreview(null)}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-slate-600 hover:bg-slate-50"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+                <p className="font-semibold text-slate-900">{tonePreview.title}</p>
+                {tonePreview.description && (
+                  <p className="text-slate-600">{tonePreview.description}</p>
+                )}
+                <ul className="space-y-0.5 text-slate-700">
+                  {tonePreview.questions.map((q) => (
+                    <li key={q.id}>• {q.label}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <div>
               <label className="block text-sm font-medium text-slate-700">Title</label>
