@@ -66,6 +66,6 @@ FlashForm uses the official `@google/genai` SDK strictly on the server with stru
 
 ## Links & Media
 
-- **Live Demo:** `[Live Vercel URL placeholder]`
+- **Live Demo:** [https://flashform-iota.vercel.app/](https://flashform-iota.vercel.app/)
 - **Demo Video:** `[Demo video link placeholder]`
 - **Screenshots:** `[Screenshots placeholder]`
