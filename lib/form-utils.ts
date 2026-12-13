@@ -3,6 +3,9 @@ import type { FormKind, FormMode, FormStatus, Question } from "@/lib/schemas";
 export interface BusinessRow {
   id: string;
   name: string;
+  owner_email: string | null;
+  industry: string | null;
+  goal: string | null;
   google_review_url: string | null;
   logo_url: string | null;
   accent_color: string | null;

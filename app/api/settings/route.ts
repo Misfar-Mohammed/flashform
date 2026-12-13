@@ -54,16 +54,22 @@ export async function PATCH(request: NextRequest) {
     parsed.data.accent_color && parsed.data.accent_color.length > 0
       ? parsed.data.accent_color
       : null;
+  const nextIndustry =
+    parsed.data.industry !== undefined ? parsed.data.industry || null : business.industry;
+  const nextGoal =
+    parsed.data.goal !== undefined ? parsed.data.goal || null : business.goal;
 
   const rows = await sql<BusinessRow[]>`
     UPDATE business
     SET
       name = ${parsed.data.name},
+      industry = ${nextIndustry},
+      goal = ${nextGoal},
       google_review_url = ${nextGoogleUrl},
       logo_url = ${nextLogoUrl},
       accent_color = ${nextAccentColor}
     WHERE id = ${business.id}
-    RETURNING id, name, google_review_url, logo_url, accent_color
+    RETURNING id, name, owner_email, industry, goal, google_review_url, logo_url, accent_color
   `;
 
   return NextResponse.json({ business: rows[0] });

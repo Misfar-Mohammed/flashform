@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { computeEffectiveStatus, getBusiness, getFormByToken } from "@/lib/forms";
+import { computeEffectiveStatus, getBusinessById, getFormByToken } from "@/lib/forms";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export default async function PublicFormClosedPage({
     notFound();
   }
 
-  const business = await getBusiness();
+  const business = await getBusinessById(form.business_id);
   const status = computeEffectiveStatus(form);
 
   let headline = "This form is closed";

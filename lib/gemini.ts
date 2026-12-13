@@ -6,6 +6,7 @@ import {
   buildFollowUpPrompt,
   buildGenerateFormPrompt,
   buildInsightsPrompt,
+  buildOnboardingPrompt,
   buildReplyDraftPrompt,
   SYSTEM_INSTRUCTION,
 } from "@/lib/prompts";
@@ -300,4 +301,56 @@ export async function autofillFormWithGemini(
   }
 
   return result;
+}
+
+export async function generateOnboardingStarterForm(
+  businessName: string,
+  industry: string,
+  goal: string
+): Promise<{
+  title: string;
+  description: string;
+  kind: "form" | "review";
+  questions: Question[];
+}> {
+  const result = await callStructuredGemini(
+    buildOnboardingPrompt(businessName, industry, goal),
+    aiGeneratedFormSchema
+  );
+
+  const safeQuestions: Question[] = [];
+  for (const q of result.questions) {
+    if (SENSITIVE_FIELD_PATTERN.test(q.label)) continue;
+    const isChoice = q.type === "single_choice" || q.type === "multi_choice";
+    const options = isChoice
+      ? (q.options ?? []).map((o) => o.trim()).filter(Boolean)
+      : undefined;
+    if (isChoice && (!options || options.length === 0)) {
+      safeQuestions.push({
+        id: generateQuestionId(),
+        type: "short_text",
+        label: q.label.trim(),
+        required: q.required,
+      });
+      continue;
+    }
+    safeQuestions.push({
+      id: generateQuestionId(),
+      type: q.type,
+      label: q.label.trim(),
+      required: q.required,
+      ...(options ? { options } : {}),
+    });
+  }
+
+  if (safeQuestions.length === 0) {
+    throw new Error("Generated starter form had no valid questions");
+  }
+
+  return {
+    title: result.title.trim(),
+    description: result.description.trim(),
+    kind: result.kind,
+    questions: safeQuestions,
+  };
 }

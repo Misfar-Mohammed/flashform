@@ -6,7 +6,8 @@ Small sellers (bakers, salons, event organizers, freelancers) collect orders, bo
 
 ## Working Features
 
-- **Owner Demo Login & Session Auth:** Password login (`DEMO_PASSWORD`) sets an HMAC-signed `httpOnly` cookie (`SameSite=Lax`, `Secure` in production) and protects all owner pages, redirecting unauthenticated visitors to `/`.
+- **Business Account Creation & AI Onboarding:** `/signup` lets new businesses register with email, password (`scrypt`-hashed), industry, goal, brand colour, and uploaded logo (`<= 150 KB` image or URL), using Gemini inside the app (`POST /api/ai/onboarding` + `POST /api/signup`) to generate a tailored starter draft form automatically.
+- **Owner Sign In & Session Auth:** Sign in with business email + password or the demo workspace password (`DEMO_PASSWORD`); sets an HMAC-signed `httpOnly` cookie (`SameSite=Lax`, `Secure` in production) and protects all owner pages, redirecting unauthenticated visitors to `/`.
 - **Owner Dashboard Shell:** Responsive layout (desktop sidebar, mobile top navigation) displaying active form counts, response metrics, and form status badges.
 - **Templates & Form Editor:** 9 ready-made templates (`Order`, `Booking`, `Event registration`, `Job application`, `Complaint`, `Quote request`, `Restaurant review`, `Salon or service review`, `Freelancer testimonial`), blank form creation, question editor (add, edit, delete, up/down reorder, required toggle, expiry time, response limit) with live mobile preview, and one-click publish/close.
 - **Describe to Form (Gemini AI):** `/forms/new` generates a 3–10 question editable draft from a single sentence via `POST /api/ai/generate-form` using `@google/genai` structured output (`client.interactions.create`), with server-assigned question IDs and automatic filtering of sensitive fields.
@@ -20,6 +21,7 @@ Small sellers (bakers, salons, event organizers, freelancers) collect orders, bo
 ## How Gemini Is Used
 
 FlashForm uses the official `@google/genai` SDK strictly on the server with structured JSON outputs (`client.interactions.create` + Zod `z.toJSONSchema`), a 20-second timeout, and single fallback retry (`gemini-3.8-flash` → `gemini-3.5-flash-lite`):
+- **AI Onboarding (`POST /api/ai/onboarding` & `POST /api/signup`):** Generates a tailored starter draft form from the new business's name, industry, and goal during signup.
 - **Describe to Form (`POST /api/ai/generate-form`):** Turns a one-sentence description into a 3–10 question editable draft with server-assigned IDs and sensitive-field filtering.
 - **Response Translation & Triage (`after()` + `POST /api/responses/[id]/analyze`):** Saves the response first, then detects language, translates answers to English, classifies sentiment, and flags urgent items (safety issues, complaints, or deadlines within 48 hours).
 - **Insights Summary (`POST /api/forms/[id]/insights`):** Summarizes up to 100 recent responses (excluding contact fields) into themes, complaints, and suggested owner actions.

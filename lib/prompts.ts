@@ -127,3 +127,21 @@ export function buildAutofillPrompt(
     JSON.stringify(userMessage),
   ].join("\n");
 }
+
+export function buildOnboardingPrompt(
+  businessName: string,
+  industry: string,
+  goal: string
+): string {
+  return [
+    `Business name: ${businessName}`,
+    `Industry: ${industry}`,
+    `Owner's goal / reason for creating forms: ${goal}`,
+    "",
+    "Create a tailored starter form draft with 3 to 8 practical, mobile-friendly questions for this business.",
+    "Use kind='review' if their goal focuses on customer reviews or testimonials; otherwise use kind='form'.",
+    "Choose appropriate question types from: short_text, long_text, single_choice, multi_choice, number, date, email, phone, rating.",
+    "Only include `options` for single_choice or multi_choice questions.",
+    "Do not ask for passwords, card/bank details, or government IDs.",
+  ].join("\n");
+}

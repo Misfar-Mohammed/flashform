@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { getBusiness, getFormByToken, isFormOpen } from "@/lib/forms";
+import { getBusinessById, getFormByToken, isFormOpen } from "@/lib/forms";
 import { FormRenderer } from "@/components/FormRenderer";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export default async function PublicFormPage({
     redirect(`/f/${encodeURIComponent(token)}/closed`);
   }
 
-  const business = await getBusiness();
+  const business = await getBusinessById(form.business_id);
 
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-8 sm:py-12">

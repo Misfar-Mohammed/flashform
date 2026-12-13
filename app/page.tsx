@@ -23,9 +23,17 @@ export default async function HomePage() {
               Open Dashboard
             </Link>
           ) : (
-            <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
-              AI-Powered Forms &amp; Reviews
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="hidden rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 sm:inline-flex">
+                AI-Powered Forms &amp; Reviews
+              </span>
+              <Link
+                href="/signup"
+                className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700"
+              >
+                Create account
+              </Link>
+            </div>
           )}
         </div>
       </header>

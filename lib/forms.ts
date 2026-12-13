@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { getSessionBusinessId } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import type { Question } from "@/lib/schemas";
 import {
@@ -47,10 +48,31 @@ export function getPublicBaseUrl(hostHeader?: string | null, protoHeader?: strin
 }
 
 export async function getBusiness(): Promise<BusinessRow | null> {
+  const sessionBusinessId = await getSessionBusinessId();
+  if (sessionBusinessId) {
+    const rows = await sql<BusinessRow[]>`
+      SELECT id, name, owner_email, industry, goal, google_review_url, logo_url, accent_color
+      FROM business
+      WHERE id = ${sessionBusinessId}
+      LIMIT 1
+    `;
+    if (rows[0]) return rows[0];
+  }
+
   const rows = await sql<BusinessRow[]>`
-    SELECT id, name, google_review_url, logo_url, accent_color
+    SELECT id, name, owner_email, industry, goal, google_review_url, logo_url, accent_color
     FROM business
     ORDER BY id ASC
+    LIMIT 1
+  `;
+  return rows[0] ?? null;
+}
+
+export async function getBusinessById(id: string): Promise<BusinessRow | null> {
+  const rows = await sql<BusinessRow[]>`
+    SELECT id, name, owner_email, industry, goal, google_review_url, logo_url, accent_color
+    FROM business
+    WHERE id = ${id}
     LIMIT 1
   `;
   return rows[0] ?? null;

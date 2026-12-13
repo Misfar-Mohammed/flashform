@@ -3,6 +3,10 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE TABLE IF NOT EXISTS business (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL,
+  owner_email text UNIQUE,
+  password_hash text,
+  industry text,
+  goal text,
   google_review_url text,
   logo_url text,
   accent_color text

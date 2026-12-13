@@ -66,11 +66,50 @@ export const updateFormSchema = z.object({
 });
 
 export const loginSchema = z.object({
+  email: z.string().trim().email("Enter a valid email").max(200).optional(),
   password: z.string().min(1, "Password is required").max(200),
+});
+
+const logoUrlField = z
+  .string()
+  .trim()
+  .max(250000, "Uploaded logo is too large (max ~150 KB)")
+  .nullable()
+  .optional()
+  .refine(
+    (val) =>
+      !val ||
+      val.startsWith("https://") ||
+      val.startsWith("http://") ||
+      /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(val),
+    "Logo must be an image upload or an http(s) URL"
+  );
+
+export const signupSchema = z.object({
+  businessName: z.string().trim().min(1, "Business name is required").max(120),
+  email: z.string().trim().email("Enter a valid email address").max(200),
+  password: z.string().min(6, "Password must be at least 6 characters").max(200),
+  industry: z.string().trim().min(1, "Please select an industry").max(80),
+  goal: z.string().trim().min(5, "Tell us briefly why you are creating forms").max(600),
+  logo_url: logoUrlField,
+  accent_color: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, "Accent colour must be a 6-digit hex code")
+    .nullable()
+    .optional(),
+});
+
+export const onboardingAiSchema = z.object({
+  businessName: z.string().trim().min(1, "Business name is required").max(120),
+  industry: z.string().trim().min(1, "Industry is required").max(80),
+  goal: z.string().trim().min(5, "Describe what you want to collect").max(600),
 });
 
 export const settingsSchema = z.object({
   name: z.string().trim().min(1, "Business name is required").max(120),
+  industry: z.string().trim().max(80).nullable().optional(),
+  goal: z.string().trim().max(600).nullable().optional(),
   google_review_url: z
     .string()
     .trim()
@@ -81,16 +120,7 @@ export const settingsSchema = z.object({
       (val) => !val || val.startsWith("https://"),
       "Google review URL must start with https://"
     ),
-  logo_url: z
-    .string()
-    .trim()
-    .max(500)
-    .nullable()
-    .optional()
-    .refine(
-      (val) => !val || val.startsWith("https://") || val.startsWith("http://"),
-      "Logo URL must start with http:// or https://"
-    ),
+  logo_url: logoUrlField,
   accent_color: z
     .string()
     .trim()

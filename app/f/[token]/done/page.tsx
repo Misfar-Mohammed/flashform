@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getBusiness, getFormByToken } from "@/lib/forms";
+import { getBusinessById, getFormByToken } from "@/lib/forms";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export default async function PublicFormDonePage({
     notFound();
   }
 
-  const business = await getBusiness();
+  const business = await getBusinessById(form.business_id);
   const safeAccent =
     business?.accent_color && /^#[0-9a-fA-F]{6}$/.test(business.accent_color)
       ? business.accent_color
