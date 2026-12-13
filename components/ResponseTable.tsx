@@ -18,14 +18,41 @@ export function ResponseTable({
   form: FormRow;
   initialResponses: ResponseRow[];
 }) {
-  const [responses] = useState<ResponseRow[]>(initialResponses);
+  const [responses, setResponses] = useState<ResponseRow[]>(initialResponses);
   const [urgentOnly, setUrgentOnly] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
 
   const visible = urgentOnly ? responses.filter((r) => r.urgent) : responses;
-  const selected = visible.find((r) => r.id === selectedId) ?? responses.find((r) => r.id === selectedId) ?? null;
+  const selected =
+    visible.find((r) => r.id === selectedId) ??
+    responses.find((r) => r.id === selectedId) ??
+    null;
 
   const previewQuestions = form.questions.slice(0, 3);
+
+  async function handleRetryAi(responseId: string) {
+    setRetryError(null);
+    setRetryingId(responseId);
+    try {
+      const res = await fetch(`/api/responses/${responseId}/analyze`, {
+        method: "POST",
+      });
+      const data = (await res.json()) as { response?: ResponseRow; error?: string };
+      if (!res.ok || !data.response) {
+        setRetryError(data.error ?? "AI analysis failed");
+        return;
+      }
+      setResponses((prev) =>
+        prev.map((item) => (item.id === responseId ? data.response! : item))
+      );
+    } catch {
+      setRetryError("Network error while retrying AI analysis");
+    } finally {
+      setRetryingId(null);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -43,11 +70,17 @@ export function ResponseTable({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/forms/${form.id}/edit`}
+          <a
+            href={`/api/forms/${form.id}/export`}
             className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            Edit
+            Export CSV
+          </a>
+          <Link
+            href={`/forms/${form.id}/insights`}
+            className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          >
+            Insights
           </Link>
           <Link
             href={`/forms/${form.id}/share`}
@@ -84,6 +117,15 @@ export function ResponseTable({
         </button>
       </div>
 
+      {retryError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          {retryError}
+        </div>
+      )}
+
       {visible.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center shadow-xs">
           <p className="text-base font-medium text-slate-900">
@@ -116,7 +158,7 @@ export function ResponseTable({
                     </th>
                   ))}
                   {form.kind === "review" && <th className="px-4 py-3">Rating</th>}
-                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">AI Triage</th>
                   <th className="px-4 py-3 text-right">Details</th>
                 </tr>
               </thead>
@@ -130,26 +172,57 @@ export function ResponseTable({
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
                       {new Date(row.created_at).toLocaleString()}
                     </td>
-                    {previewQuestions.map((q) => (
-                      <td key={q.id} className="max-w-xs truncate px-4 py-3 text-slate-800">
-                        {formatAnswerValue(row.answers[q.id])}
-                      </td>
-                    ))}
+                    {previewQuestions.map((q) => {
+                      const raw = formatAnswerValue(row.answers[q.id]);
+                      const eng = row.translation?.[q.id];
+                      return (
+                        <td key={q.id} className="max-w-xs px-4 py-3 text-slate-800">
+                          <div className="truncate">{raw}</div>
+                          {eng && eng !== raw && (
+                            <div className="truncate text-xs text-indigo-700">AI: {eng}</div>
+                          )}
+                        </td>
+                      );
+                    })}
                     {form.kind === "review" && (
                       <td className="whitespace-nowrap px-4 py-3 font-medium text-amber-600">
                         {row.rating !== null ? `${row.rating} ★` : "—"}
                       </td>
                     )}
                     <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {row.urgent && <UrgentBadge />}
-                        {row.sentiment && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-                            {row.sentiment}
+                        {row.ai_status === "done" && (
+                          <>
+                            {row.language && (
+                              <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
+                                AI: {row.language}
+                              </span>
+                            )}
+                            {row.sentiment && (
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                                {row.sentiment}
+                              </span>
+                            )}
+                          </>
+                        )}
+                        {row.ai_status === "pending" && (
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
+                            AI pending…
                           </span>
                         )}
-                        {!row.urgent && !row.sentiment && (
-                          <span className="text-xs text-slate-400">Received</span>
+                        {(row.ai_status === "failed" || row.ai_status === "skipped") && (
+                          <button
+                            type="button"
+                            disabled={retryingId === row.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRetryAi(row.id);
+                            }}
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                          >
+                            {retryingId === row.id ? "Analyzing..." : "Retry AI"}
+                          </button>
                         )}
                       </div>
                     </td>
@@ -199,9 +272,34 @@ export function ResponseTable({
               </button>
             </div>
 
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-slate-700">AI analysis:</span>
+                <span className="text-slate-600">{selected.ai_status}</span>
+                {selected.language && (
+                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700">
+                    {selected.language}
+                  </span>
+                )}
+                {selected.sentiment && (
+                  <span className="rounded-full bg-white px-2 py-0.5 text-slate-700 border border-slate-200">
+                    {selected.sentiment}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={retryingId === selected.id}
+                onClick={() => handleRetryAi(selected.id)}
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+              >
+                {retryingId === selected.id ? "Analyzing..." : "Analyze / Retry AI"}
+              </button>
+            </div>
+
             {selected.urgent && (
               <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                <p className="font-semibold">AI Urgent Flag</p>
+                <p className="font-semibold">AI Urgent Suggestion</p>
                 {selected.urgent_reason && <p className="mt-1">{selected.urgent_reason}</p>}
               </div>
             )}

@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
 import { getFormByToken, isFormOpen } from "@/lib/forms";
+import { analyzeResponseWithGemini } from "@/lib/gemini";
 import { submitPayloadSchema, validateSubmissionAnswers } from "@/lib/schemas";
 
 export async function POST(
@@ -75,6 +76,7 @@ export async function POST(
         return { kind: "closed" as const };
       }
 
+      const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
       const inserted = await q<Array<{ id: string }>>`
         INSERT INTO response (form_id, submission_key, answers, rating, ai_status)
         VALUES (
@@ -82,12 +84,12 @@ export async function POST(
           ${parsed.data.submissionKey},
           ${sql.json(validated.answers)},
           ${validated.rating},
-          'skipped'
+          ${hasGemini ? "pending" : "skipped"}
         )
         RETURNING id
       `;
 
-      return { kind: "created" as const, id: inserted[0].id };
+      return { kind: "created" as const, id: inserted[0].id, hasGemini };
     });
 
     if (result.kind === "closed") {
@@ -95,6 +97,40 @@ export async function POST(
         { error: "This form is no longer accepting responses" },
         { status: 410 }
       );
+    }
+
+    if (result.kind === "created" && result.hasGemini) {
+      const responseId = result.id;
+      const questions = form.questions;
+      const cleanAnswers = validated.answers;
+
+      after(async () => {
+        try {
+          const analysis = await analyzeResponseWithGemini(questions, cleanAnswers);
+          await sql`
+            UPDATE response
+            SET
+              ai_status = 'done',
+              language = ${analysis.language},
+              translation = ${sql.json(analysis.translation)},
+              sentiment = ${analysis.sentiment},
+              urgent = ${analysis.urgent},
+              urgent_reason = ${analysis.urgent_reason}
+            WHERE id = ${responseId}
+          `;
+        } catch (err) {
+          console.error("Background Gemini response analysis failed:", err);
+          try {
+            await sql`
+              UPDATE response
+              SET ai_status = 'failed'
+              WHERE id = ${responseId}
+            `;
+          } catch (dbErr) {
+            console.error("Failed to mark ai_status=failed:", dbErr);
+          }
+        }
+      });
     }
 
     return NextResponse.json(
