@@ -1,74 +1,91 @@
-# FlashForm: AI-Powered Temporary Forms and Reviews for Small Businesses
+<p align="center">
+  <img src="./public/flashform-logo.png" alt="FlashForm Logo" height="64" />
+</p>
 
-## Problem
+<h1 align="center">FlashForm: AI-Powered Temporary Forms and Reviews for Small Businesses</h1>
 
-Small sellers (bakers, salons, event organizers, freelancers) collect orders, bookings, and customer feedback through scattered chat threads. Order details get buried, old links remain open past capacity or deadlines, and mixed-language feedback is hard to triage and act on.
+<p align="center">
+  Create temporary forms and review pages in seconds, share a link or QR code with automatic expiry or capacity limits, and triage multilingual responses with Gemini AI.
+</p>
+
+<p align="center">
+  <a href="https://flashform-iota.vercel.app/"><strong>Live Demo</strong></a> ·
+  <a href="https://github.com/Misfar-Mohammed/flashform"><strong>GitHub Repository</strong></a> ·
+  <strong>Demo Video:</strong> <code>[Demo video link placeholder]</code>
+</p>
+
+---
+
+## The Problem
+
+Small sellers (bakeries, salons, event organizers, freelancers) collect orders, bookings, and customer feedback across scattered chat threads. Order details get buried, old links stay open past capacity or deadlines, and mixed-language feedback is slow to translate, prioritize, and act on.
 
 ## Working Features
 
-- **Business Account Creation & AI Onboarding:** `/signup` lets new businesses register with email, password (`scrypt`-hashed), industry, goal, brand colour, and uploaded logo (`<= 150 KB` image or URL), using Gemini inside the app (`POST /api/ai/onboarding` + `POST /api/signup`) to generate a tailored starter draft form automatically.
-- **Owner Sign In & Session Auth:** Sign in with business email + password or the demo workspace password (`DEMO_PASSWORD`); sets an HMAC-signed `httpOnly` cookie (`SameSite=Lax`, `Secure` in production) and protects all owner pages, redirecting unauthenticated visitors to `/`.
-- **Owner Dashboard Shell:** Responsive layout (desktop sidebar, mobile top navigation) displaying active form counts, response metrics, and form status badges.
-- **Templates & Form Editor:** 9 ready-made templates (`Order`, `Booking`, `Event registration`, `Job application`, `Complaint`, `Quote request`, `Restaurant review`, `Salon or service review`, `Freelancer testimonial`), blank form creation, question editor (add, edit, delete, up/down reorder, required toggle, expiry time, response limit) with live mobile preview, and one-click publish/close.
-- **Describe to Form (Gemini AI):** `/forms/new` generates a 3–10 question editable draft from a single sentence via `POST /api/ai/generate-form` using `@google/genai` structured output (`client.interactions.create`), with server-assigned question IDs and automatic filtering of sensitive fields.
-- **Review Flow & Branding Settings:** `/settings` configures business name, HTTPS Google review URL, optional logo URL, and custom accent colour; every customer submitting a `review` form sees the same Google review button on `/f/[token]/done` regardless of rating or sentiment.
-- **Public Classic & Chat Forms with Atomic Limits:** Mobile-friendly `/f/[token]` page supporting Classic mode and Chat mode (one question at a time with a progress bar + up to one optional AI follow-up when a text answer is vague + optional Quick-fill with AI on standard forms), all 9 question types (`short_text`, `long_text`, `single_choice`, `multi_choice`, `number`, `date`, `email`, `phone`, `rating`), client + server validation, double-submit prevention (`submission_key`), and atomic transactional limit/expiry checks.
-- **Share Page & QR Code:** `/forms/[id]/share` builds links from `PUBLIC_BASE_URL`, generates downloadable QR code PNGs (`qrcode`), copies links in one click, and lets owners close or reopen forms manually.
-- **Response Table, Translation, Urgency Flags, Reply Draft & CSV Export:** `/forms/[id]/responses` displays submitted answers safely as plain text, runs background Gemini analysis via Next.js `after()` (language detection, English translation, sentiment, urgency flag with reason) with a **Retry AI** button on failure, filters by urgent responses, opens a detail drawer with private editable AI reply drafts (`POST /api/responses/[id]/reply-draft`), and exports CSV (`GET /api/forms/[id]/export`) and Excel (`.xls`, `?format=excel`) with formula-injection protection.
-- **AI Insights Summary:** `/forms/[id]/insights` summarizes up to 100 recent responses (with email and phone numbers redacted) into top themes, complaints, and suggested next actions.
-- **Database Schema & Row-Level Security:** PostgreSQL schema in `db/schema.sql` (`business`, `form`, `response`) with RLS enabled on all tables and no public policies; all database access runs server-side via `postgres.js` (`prepare: false`, SSL) against Supabase Transaction pooler (port `6543`).
+### Owner Workspace & Account Management
+- **Business Signup & AI Onboarding (`/signup`):** Register a business account with `scrypt`-hashed password, industry, goal, brand colour, and uploaded logo (`<= 150 KB` or URL), with an in-app AI starter form preview (`POST /api/ai/onboarding`).
+- **Session Auth (`/`, `/api/login`, `/api/logout`):** Supports both business email + password login and workspace demo password (`DEMO_PASSWORD`), using an HMAC-signed `httpOnly` cookie (`SameSite=Lax`, `Secure` in production) and server-side redirects for unauthenticated requests.
+- **Dashboard & Templates (`/dashboard`, `/templates`, `/forms/new`):** Live metrics (active forms, total responses, average rating, urgent count) and 9 ready-made templates (`Order`, `Booking`, `Event registration`, `Job application`, `Complaint`, `Quote request`, `Restaurant review`, `Salon or service review`, `Freelancer testimonial`).
+- **Form Editor (`/forms/[id]/edit`):** Add, edit, delete, and reorder (up/down) questions across 9 field types (`short_text`, `long_text`, `single_choice`, `multi_choice`, `number`, `date`, `email`, `phone`, `rating`), configure `Classic` or `Chat` mode, set expiry timestamps and response limits, and preview live on mobile.
+- **Share & QR Code (`/forms/[id]/share`):** Builds links from `PUBLIC_BASE_URL` (or live host), generates downloadable QR code PNGs (`qrcode`), copies links in one click, and lets owners close or reopen forms manually.
+- **Responses, Triage & Export (`/forms/[id]/responses`):** Plain-text response table, urgent filter, detail drawer with **Retry AI** and **Draft reply**, plus **Export CSV** and **Export Excel (`.xls`)** with formula-injection protection (`=`, `+`, `-`, `@` prefixed with `'`).
+- **Review Flow & Branding (`/settings`, `/f/[token]/done`):** Configure business name, industry, goal, logo, brand accent colour, and HTTPS Google review URL. Every respondent submitting a `review` form sees the same **Leave a Google Review** button regardless of star rating or sentiment.
+
+### Public Respondent Experience (`/f/[token]`)
+- **Mobile-First Forms (Classic & Chat Mode):** Single-column touch-friendly layout with client + server Zod validation, double-submit deduplication (`submission_key`), and atomic transactional enforcement of expiry and response limits (`/f/[token]/closed`).
+- **Live Form & Chat Translation:** Built-in language selector (`Indonesian`, `Malay`, `Spanish`, `French`, `Arabic`, `Chinese`, `Japanese`, `Tamil`, `Hindi`) translates the form title, description, questions, choice options, and **Chat to fill** flow on demand (`POST /api/public/[token]/translate`).
+- **Conversational Chat-to-Fill:** Optional assistant (`POST /api/public/[token]/autofill`) asks unanswered questions **one by one** in the respondent's chosen language and populates fields in real time (disabled on `review` forms to comply with Google review policy).
+- **Voice Answers & Smart Follow-up:** Respondents can record short voice answers (`POST /api/public/[token]/transcribe`, audio not stored) and edit the transcript before submitting; vague text answers trigger at most one optional clarifying question with a **Skip** button (`POST /api/public/[token]/follow-up`).
 
 ## How Gemini Is Used
 
-FlashForm uses the official `@google/genai` SDK strictly on the server with structured JSON outputs (`client.interactions.create` + Zod `z.toJSONSchema`), a 20-second timeout, and single fallback retry (`gemini-3.8-flash` → `gemini-3.5-flash-lite`):
-- **AI Onboarding (`POST /api/ai/onboarding` & `POST /api/signup`):** Generates a tailored starter draft form from the new business's name, industry, and goal during signup.
-- **Describe to Form (`POST /api/ai/generate-form`):** Turns a one-sentence description into a 3–10 question editable draft with server-assigned IDs and sensitive-field filtering.
-- **Response Translation & Triage (`after()` + `POST /api/responses/[id]/analyze`):** Saves the response first, then detects language, translates answers to English, classifies sentiment, and flags urgent items (safety issues, complaints, or deadlines within 48 hours).
-- **Insights Summary & Ask Your Responses (`POST /api/forms/[id]/insights`, `POST /api/forms/[id]/ask`):** Summarizes up to 100 recent responses (excluding contact fields) into themes, complaints, and suggested owner actions, and lets the owner ask natural-language questions answered strictly from saved responses.
-- **Improve My Form (`POST /api/ai/improve-form`):** Suggests up to 3 improvements in the editor (clarifying or adding missing questions) that only apply when the owner clicks **Apply**.
-- **Smart Follow-up (`POST /api/public/[token]/follow-up`):** Checks if a text answer is vague and asks at most one optional clarifying question.
-- **Quick-fill with AI (`POST /api/public/[token]/autofill`):** Lets respondents paste a natural message in any language to pre-fill standard (`form`) fields for review before submitting (disabled on `review` forms to comply with review policy).
-- **Private Reply Draft (`POST /api/responses/[id]/reply-draft`):** Drafts an editable private reply in the customer's language with a Copy button without promising refunds, prices, or dates, and without sending anything automatically.
+All AI calls run strictly on the server via the official `@google/genai` SDK (`client.interactions.create`) with Zod-derived JSON schemas (`z.toJSONSchema`), no SDK retry backoff on `429`, and automatic fallback (`gemini-3.8-flash` → `gemini-3.5-flash-lite`):
 
-## Tech Stack
+| Capability | Endpoint | Purpose |
+|---|---|---|
+| **Describe to Form** | `POST /api/ai/generate-form` | Generates a 3–10 question editable draft from one sentence, filtering sensitive fields |
+| **Photo to Form** | `POST /api/ai/photo-to-form` | Extracts a digital form draft from an uploaded paper form photo (`<= 3 MB`, not stored) |
+| **Form Improver & Tone Rewrite** | `POST /api/ai/improve-form`, `POST /api/ai/rewrite-tone` | Suggests up to 3 improvements or friendly/formal rewrites, applied only when clicked |
+| **Translation & Urgent Triage** | Next.js `after()` + `POST /api/responses/[id]/analyze` | Saves the response first, then detects language, translates to English, classifies sentiment, and flags urgent items |
+| **Insights, Ask & Action List** | `POST /api/forms/[id]/insights`, `/ask`, `/actions` | Summarizes up to 100 responses (email & phone redacted), answers owner questions strictly from saved data, and generates to-do tasks |
+| **Private Reply Draft** | `POST /api/responses/[id]/reply-draft` | Drafts an editable reply in the customer's language without promising refunds, prices, or dates, and never sends automatically |
+| **Respondent Helpers** | `POST /api/public/[token]/translate`, `/autofill`, `/follow-up`, `/transcribe` | Rate-limited live form translation, one-by-one chat filling, optional follow-up, and voice transcription |
 
-- **Framework:** Next.js 16 (App Router), TypeScript
-- **Styling:** Tailwind CSS
-- **Database:** Supabase PostgreSQL (`postgres` / `postgres.js` with plain SQL, Transaction pooler port `6543`, no ORM, no `supabase-js`)
-- **Validation:** Zod v4
-- **AI:** `@google/genai` (server-side only)
-- **QR Codes:** `qrcode`
+## Tech Stack & Security
 
-## Setup Steps
+- **Framework:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS
+- **Database:** Supabase PostgreSQL via `postgres` (`postgres.js`) with plain parameterized SQL, `prepare: false` for Transaction pooler (port `6543`), SSL, and Row-Level Security enabled on all tables with no public policies
+- **Validation & Auth:** Zod v4, `scrypt` password hashing, HMAC-SHA256 signed `httpOnly` session cookies (`secure` in production), and in-memory rate limiting on public AI routes
+- **AI & QR:** `@google/genai` (server-side only) and `qrcode`
+
+## Setup & Deployment
 
 1. **Install dependencies:**
    ```bash
    npm install
    ```
-2. **Configure environment variables:**
-   Copy `.env.example` to `.env.local` and fill in your values:
-   - `DATABASE_URL`: Supabase Transaction pooler connection string (port `6543`)
+2. **Configure `.env.local`:** Copy `.env.example` to `.env.local` and fill in:
+   - `DATABASE_URL` — Supabase Transaction pooler URI (port `6543`)
    - `GEMINI_API_KEY` and `GEMINI_MODEL` (`gemini-3.8-flash`)
-   - `DEMO_PASSWORD` and `SESSION_SECRET`
-   - `PUBLIC_BASE_URL` (`http://localhost:3000` locally, or your Vercel URL in production)
-3. **Create tables in Supabase:**
-   Run the contents of `db/schema.sql` in the **Supabase SQL Editor** (creates `business`, `form`, `response` and enables RLS with no public policies).
-4. **Seed initial business data:**
+   - `DEMO_PASSWORD` and `SESSION_SECRET` (at least 16 characters)
+   - `PUBLIC_BASE_URL` (`http://localhost:3000` locally, or `https://flashform-iota.vercel.app` in production)
+3. **Initialize Supabase tables:** Run [db/schema.sql](./db/schema.sql) in the **Supabase SQL Editor** (creates `business`, `form`, `response` with RLS enabled).
+4. **Seed initial business (optional `--demo` for sample forms & responses):**
    ```bash
    node --env-file=.env.local db/seed.ts
    ```
-5. **Run locally:**
+5. **Run locally or build for production:**
    ```bash
    npm run dev
-   ```
-6. **Production build & Vercel deploy:**
-   ```bash
    npm run build
    ```
-   Set the same environment variables in Vercel (setting `PUBLIC_BASE_URL` to your `https://...` Vercel URL).
 
-## Links & Media
+## Screenshots & Media
 
-- **Live Demo:** [https://flashform-iota.vercel.app/](https://flashform-iota.vercel.app/)
+- **Live App:** [https://flashform-iota.vercel.app/](https://flashform-iota.vercel.app/)
 - **Demo Video:** `[Demo video link placeholder]`
 - **Screenshots:** `[Screenshots placeholder]`
+
+---
+
+<p align="center">Built by <strong>Rahumathulla Misfar Mohammed</strong> (NIM: 20250040208) · MLH x ISA Hack Day</p>
