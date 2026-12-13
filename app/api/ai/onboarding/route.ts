@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateOnboardingStarterForm } from "@/lib/gemini";
 import { onboardingAiSchema } from "@/lib/schemas";
 
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   let body: unknown;
   try {

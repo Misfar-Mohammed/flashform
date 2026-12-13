@@ -105,13 +105,19 @@ export function SignupForm() {
           ...(preview ? { starterForm: preview } : {}),
         }),
       });
-      const data = (await res.json()) as {
+      const rawText = await res.text();
+      let data: {
         ok?: boolean;
         starterFormId?: string | null;
         error?: string;
-      };
+      } = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        // non-JSON error body
+      }
       if (!res.ok) {
-        setError(data.error ?? "Account creation failed");
+        setError(data.error ?? `Account creation failed (HTTP ${res.status})`);
         setSubmitting(false);
         return;
       }

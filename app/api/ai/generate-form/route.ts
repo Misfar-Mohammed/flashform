@@ -5,6 +5,8 @@ import { type FormRow, generateFormToken, getBusiness } from "@/lib/forms";
 import { generateFormDraftFromPrompt } from "@/lib/gemini";
 import { generateFormInputSchema } from "@/lib/schemas";
 
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   if (!(await isOwnerAuthenticated())) {
     return NextResponse.json({ error: "Not logged in" }, { status: 401 });
