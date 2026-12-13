@@ -118,12 +118,15 @@ export function buildAutofillPrompt(
 
   return [
     `Today's date (UTC): ${todayIsoDate}`,
-    "You are helping a respondent fill out a form conversationally.",
+    "You are helping a respondent fill out a form one question at a time.",
     "1. Extract field values from the respondent's message into `entries` (only for fields clearly mentioned; do not invent details).",
     "2. For date fields, format as YYYY-MM-DD when possible (e.g. 'tomorrow' relative to today's date).",
     "3. For single_choice or multi_choice, only use values from that question's options list.",
     "4. For number fields, return a plain numeric string (e.g. '2').",
-    "5. Write a short, friendly `assistant_reply` in the respondent's language confirming what you filled and asking for any still-missing required fields (or telling them to review the form below and click Submit if all required fields now have values).",
+    "5. In `assistant_reply`, write a short friendly reply in the respondent's language:",
+    "   - Briefly confirm what you filled, then ask ONLY ONE next unanswered question from the form (in order, skipping any that already have a value). If that question has options, include them.",
+    "   - Never ask multiple questions at once.",
+    "   - If every question now has a value, say that all fields are filled and ask them to review and click Submit.",
     "",
     "Form questions with current values (JSON):",
     JSON.stringify(schemaSummary),

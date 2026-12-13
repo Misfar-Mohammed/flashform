@@ -173,11 +173,21 @@ export function FormRenderer({
     setAutofillOpen((prev) => {
       const next = !prev;
       if (next && autofillChat.length === 0) {
-        const labels = questions.map((q) => q.label).join(", ");
+        const firstUnanswered =
+          questions.find((q) => {
+            const v = answers[q.id];
+            return v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
+          }) ?? questions[0];
+        const optionsHint =
+          firstUnanswered?.options && firstUnanswered.options.length > 0
+            ? ` (Options: ${firstUnanswered.options.join(", ")})`
+            : "";
         setAutofillChat([
           {
             role: "ai",
-            text: `Hi! Tell me your details and I will fill the form for you. I need: ${labels}. You can reply in any language!`,
+            text: firstUnanswered
+              ? `Hi! I'll ask you one question at a time to fill this form. Question 1: ${firstUnanswered.label}${optionsHint}`
+              : "Hi! Tell me your details and I will fill the form for you.",
           },
         ]);
       }
