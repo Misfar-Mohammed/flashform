@@ -15,7 +15,54 @@ export function NewFormPanel() {
   const [prompt, setPrompt] = useState("");
   const [generating, setGenerating] = useState(false);
   const [creatingBlank, setCreatingBlank] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || generating || creatingBlank || uploadingPhoto) return;
+    setError(null);
+
+    const allowed = new Set(["image/png", "image/jpeg", "image/webp"]);
+    if (!allowed.has(file.type)) {
+      setError("Please upload a PNG, JPG, or WEBP photo.");
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      setError("Photo must be 3 MB or smaller.");
+      return;
+    }
+
+    setUploadingPhoto(true);
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const str = typeof reader.result === "string" ? reader.result : "";
+          const idx = str.indexOf(",");
+          resolve(idx >= 0 ? str.slice(idx + 1) : str);
+        };
+        reader.onerror = () => reject(new Error("Read failed"));
+        reader.readAsDataURL(file);
+      });
+
+      const res = await fetch("/api/ai/photo-to-form", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageBase64: base64, mimeType: file.type }),
+      });
+      const data = (await res.json()) as { form?: { id: string }; error?: string };
+      if (!res.ok || !data.form) {
+        setError(data.error ?? "Could not extract form from photo.");
+        setUploadingPhoto(false);
+        return;
+      }
+      router.push(`/forms/${data.form.id}/edit`);
+    } catch {
+      setError("Network error while reading photo.");
+      setUploadingPhoto(false);
+    }
+  }
 
   async function handleGenerate(e: React.FormEvent) {
     e.preventDefault();
@@ -125,12 +172,38 @@ export function NewFormPanel() {
 
         <button
           type="submit"
-          disabled={generating || creatingBlank || !prompt.trim()}
+          disabled={generating || creatingBlank || uploadingPhoto || !prompt.trim()}
           className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
         >
           {generating ? "Generating draft..." : "Generate draft"}
         </button>
       </form>
+
+      {/* Photo to form (AI) */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <h2 className="text-base font-semibold text-slate-900">Photo to form</h2>
+            <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+              AI
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-slate-600">
+            Upload a photo of a paper form (PNG, JPG, WEBP up to 3 MB) to create an editable draft.
+            The photo is not stored.
+          </p>
+        </div>
+        <label className="shrink-0 cursor-pointer rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-center text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
+          {uploadingPhoto ? "Reading photo..." : "Upload form photo"}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            disabled={uploadingPhoto || generating || creatingBlank}
+            onChange={handlePhotoUpload}
+            className="hidden"
+          />
+        </label>
+      </div>
 
       {/* Quick start cards */}
       <div className="grid gap-4 sm:grid-cols-2">

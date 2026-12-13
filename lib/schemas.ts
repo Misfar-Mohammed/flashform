@@ -225,6 +225,11 @@ export const aiTranscribeSchema = z.object({
   transcript: z.string().trim().max(4000),
 });
 
+export const photoToFormInputSchema = z.object({
+  imageBase64: z.string().min(20).max(4_200_000, "Image is too large (max ~3 MB)"),
+  mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]),
+});
+
 export const submitPayloadSchema = z.object({
   submissionKey: z.string().uuid("Invalid submission key"),
   answers: z.record(z.string(), z.unknown()),
