@@ -243,5 +243,12 @@ export function validateSubmissionAnswers(
     cleaned[q.id] = text;
   }
 
+  const fuQ = rawAnswers._follow_up_question;
+  const fuA = rawAnswers._follow_up_answer;
+  if (typeof fuQ === "string" && fuQ.trim() && typeof fuA === "string" && fuA.trim()) {
+    cleaned._follow_up_question = fuQ.trim().slice(0, 300);
+    cleaned._follow_up_answer = fuA.trim().slice(0, 1500);
+  }
+
   return { ok: true, answers: cleaned, rating };
 }

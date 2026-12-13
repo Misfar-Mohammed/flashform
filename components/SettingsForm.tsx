@@ -10,6 +10,8 @@ export function SettingsForm({ initialBusiness }: { initialBusiness: BusinessRow
   const [googleReviewUrl, setGoogleReviewUrl] = useState(
     initialBusiness.google_review_url ?? ""
   );
+  const [logoUrl, setLogoUrl] = useState(initialBusiness.logo_url ?? "");
+  const [accentColor, setAccentColor] = useState(initialBusiness.accent_color ?? "#4f46e5");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -27,6 +29,8 @@ export function SettingsForm({ initialBusiness }: { initialBusiness: BusinessRow
         body: JSON.stringify({
           name: name.trim(),
           google_review_url: googleReviewUrl.trim() || null,
+          logo_url: logoUrl.trim() || null,
+          accent_color: accentColor.trim() || null,
         }),
       });
       const data = (await res.json()) as { business?: BusinessRow; error?: string };
@@ -77,6 +81,45 @@ export function SettingsForm({ initialBusiness }: { initialBusiness: BusinessRow
         <p className="mt-1.5 text-xs text-slate-500">
           Shown equally to every customer who submits a review form, regardless of rating.
         </p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="logo-url" className="block text-sm font-medium text-slate-700">
+            Logo URL (optional)
+          </label>
+          <input
+            id="logo-url"
+            type="url"
+            value={logoUrl}
+            onChange={(e) => setLogoUrl(e.target.value)}
+            placeholder="https://example.com/logo.png"
+            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="accent-color" className="block text-sm font-medium text-slate-700">
+            Public form accent colour
+          </label>
+          <div className="mt-1.5 flex items-center gap-2">
+            <input
+              type="color"
+              aria-label="Choose accent colour"
+              value={/^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : "#4f46e5"}
+              onChange={(e) => setAccentColor(e.target.value)}
+              className="h-10 w-12 cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+            />
+            <input
+              id="accent-color"
+              type="text"
+              value={accentColor}
+              onChange={(e) => setAccentColor(e.target.value)}
+              placeholder="#4f46e5"
+              className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+        </div>
       </div>
 
       {error && (

@@ -11,7 +11,7 @@ export default async function SettingsPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">Settings</h1>
         <p className="text-sm text-slate-500">
-          Configure your business name and public Google review link.
+          Configure your business name, Google review link, logo URL, and accent colour.
         </p>
       </div>
 

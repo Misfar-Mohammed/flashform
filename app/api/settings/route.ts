@@ -46,12 +46,22 @@ export async function PATCH(request: NextRequest) {
     parsed.data.google_review_url && parsed.data.google_review_url.length > 0
       ? parsed.data.google_review_url
       : null;
+  const nextLogoUrl =
+    parsed.data.logo_url && parsed.data.logo_url.length > 0
+      ? parsed.data.logo_url
+      : null;
+  const nextAccentColor =
+    parsed.data.accent_color && parsed.data.accent_color.length > 0
+      ? parsed.data.accent_color
+      : null;
 
   const rows = await sql<BusinessRow[]>`
     UPDATE business
     SET
       name = ${parsed.data.name},
-      google_review_url = ${nextGoogleUrl}
+      google_review_url = ${nextGoogleUrl},
+      logo_url = ${nextLogoUrl},
+      accent_color = ${nextAccentColor}
     WHERE id = ${business.id}
     RETURNING id, name, google_review_url, logo_url, accent_color
   `;

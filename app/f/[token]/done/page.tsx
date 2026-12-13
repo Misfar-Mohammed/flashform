@@ -15,6 +15,10 @@ export default async function PublicFormDonePage({
   }
 
   const business = await getBusiness();
+  const safeAccent =
+    business?.accent_color && /^#[0-9a-fA-F]{6}$/.test(business.accent_color)
+      ? business.accent_color
+      : "#4f46e5";
   const googleUrl =
     form.kind === "review" &&
     business?.google_review_url &&
@@ -28,7 +32,18 @@ export default async function PublicFormDonePage({
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-xl font-bold text-emerald-600">
           ✓
         </div>
-        <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-indigo-600">
+        {business?.logo_url && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={business.logo_url}
+            alt={`${business.name} logo`}
+            className="mx-auto mt-4 h-10 w-10 rounded-lg border border-slate-100 object-cover"
+          />
+        )}
+        <p
+          className="mt-4 text-xs font-semibold uppercase tracking-wide"
+          style={{ color: safeAccent }}
+        >
           {business?.name ?? "FlashForm"}
         </p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
@@ -48,7 +63,8 @@ export default async function PublicFormDonePage({
               href={googleUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+              style={{ backgroundColor: safeAccent }}
+              className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:opacity-95"
             >
               Leave a Google Review
             </a>

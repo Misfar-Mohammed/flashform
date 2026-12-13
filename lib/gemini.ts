@@ -2,13 +2,17 @@ import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import {
   buildAnalyzeResponsePrompt,
+  buildFollowUpPrompt,
   buildGenerateFormPrompt,
   buildInsightsPrompt,
+  buildReplyDraftPrompt,
   SYSTEM_INSTRUCTION,
 } from "@/lib/prompts";
 import {
+  aiFollowUpSchema,
   aiGeneratedFormSchema,
   aiInsightsSchema,
+  aiReplyDraftSchema,
   type Question,
 } from "@/lib/schemas";
 import { generateQuestionId } from "@/lib/forms";
@@ -211,4 +215,27 @@ export async function generateInsightsWithGemini(
 ) {
   const input = buildInsightsPrompt(formTitle, responses);
   return callStructuredGemini(input, aiInsightsSchema);
+}
+
+export async function generateFollowUpWithGemini(
+  questionLabel: string,
+  answerText: string
+): Promise<{ needs_follow_up: boolean; question: string | null }> {
+  const input = buildFollowUpPrompt(questionLabel, answerText);
+  const res = await callStructuredGemini(input, aiFollowUpSchema);
+  return {
+    needs_follow_up: Boolean(res.needs_follow_up && res.question),
+    question: res.needs_follow_up && res.question ? res.question.trim() : null,
+  };
+}
+
+export async function generateReplyDraftWithGemini(
+  businessName: string,
+  questions: Question[],
+  answers: Record<string, unknown>,
+  translation: Record<string, string> | null,
+  language: string | null
+): Promise<{ reply: string }> {
+  const input = buildReplyDraftPrompt(businessName, questions, answers, translation, language);
+  return callStructuredGemini(input, aiReplyDraftSchema);
 }

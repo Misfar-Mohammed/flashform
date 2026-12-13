@@ -7,7 +7,7 @@ import {
   computeEffectiveStatus,
   type FormRow,
 } from "@/lib/form-utils";
-import { QUESTION_TYPES, type FormKind, type Question, type QuestionType } from "@/lib/schemas";
+import { QUESTION_TYPES, type FormKind, type FormMode, type Question, type QuestionType } from "@/lib/schemas";
 import { FormRenderer } from "@/components/FormRenderer";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 
@@ -49,15 +49,20 @@ function makeClientQuestionId(): string {
 export function FormEditor({
   initialForm,
   businessName,
+  logoUrl,
+  accentColor,
 }: {
   initialForm: FormRow;
   businessName: string;
+  logoUrl?: string | null;
+  accentColor?: string | null;
 }) {
   const router = useRouter();
   const [form, setForm] = useState<FormRow>(initialForm);
   const [title, setTitle] = useState(initialForm.title);
   const [description, setDescription] = useState(initialForm.description);
   const [kind, setKind] = useState<FormKind>(initialForm.kind);
+  const [mode, setMode] = useState<FormMode>(initialForm.mode);
   const [questions, setQuestions] = useState<Question[]>(initialForm.questions);
   const [expiresAtInput, setExpiresAtInput] = useState(
     toLocalDatetimeInput(initialForm.expires_at)
@@ -158,6 +163,7 @@ export function FormEditor({
           title: title.trim(),
           description: description.trim(),
           kind,
+          mode,
           questions,
           expires_at: fromLocalDatetimeInput(expiresAtInput),
           max_responses: parsedMax,
@@ -296,7 +302,7 @@ export function FormEditor({
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700">Form type</label>
                 <select
@@ -306,6 +312,18 @@ export function FormEditor({
                 >
                   <option value="form">Standard form</option>
                   <option value="review">Review page</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700">Display mode</label>
+                <select
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value as FormMode)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                >
+                  <option value="classic">Classic (all questions)</option>
+                  <option value="chat">Chat (one at a time)</option>
                 </select>
               </div>
 
@@ -479,6 +497,9 @@ export function FormEditor({
               description={description}
               businessName={businessName}
               questions={questions}
+              mode={mode}
+              logoUrl={logoUrl}
+              accentColor={accentColor}
               previewOnly
             />
           </div>

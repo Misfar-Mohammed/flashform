@@ -23,6 +23,10 @@ export function ResponseTable({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [retryError, setRetryError] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [draftingId, setDraftingId] = useState<string | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [copiedReply, setCopiedReply] = useState(false);
 
   const visible = urgentOnly ? responses.filter((r) => r.urgent) : responses;
   const selected =
@@ -31,6 +35,26 @@ export function ResponseTable({
     null;
 
   const previewQuestions = form.questions.slice(0, 3);
+
+  async function handleGenerateReplyDraft(responseId: string) {
+    setDraftError(null);
+    setDraftingId(responseId);
+    try {
+      const res = await fetch(`/api/responses/${responseId}/reply-draft`, {
+        method: "POST",
+      });
+      const data = (await res.json()) as { reply?: string; error?: string };
+      if (!res.ok || !data.reply) {
+        setDraftError(data.error ?? "Failed to generate reply draft");
+        return;
+      }
+      setReplyDrafts((prev) => ({ ...prev, [responseId]: data.reply! }));
+    } catch {
+      setDraftError("Network error while drafting reply");
+    } finally {
+      setDraftingId(null);
+    }
+  }
 
   async function handleRetryAi(responseId: string) {
     setRetryError(null);
@@ -320,6 +344,72 @@ export function ResponseTable({
                   </div>
                 );
               })}
+
+              {typeof selected.answers._follow_up_question === "string" &&
+                typeof selected.answers._follow_up_answer === "string" && (
+                  <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5">
+                    <p className="text-xs font-semibold text-indigo-700">
+                      AI Follow-up: {selected.answers._follow_up_question}
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-slate-900">
+                      {selected.answers._follow_up_answer}
+                    </p>
+                  </div>
+                )}
+            </div>
+
+            {/* Private AI Reply Draft (P2) */}
+            <div className="mt-6 space-y-3 border-t border-slate-200 pt-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">Private reply draft (AI)</h3>
+                  <p className="text-xs text-slate-500">
+                    Editable suggestion only — nothing is sent automatically.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={draftingId === selected.id}
+                  onClick={() => handleGenerateReplyDraft(selected.id)}
+                  className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {draftingId === selected.id
+                    ? "Drafting..."
+                    : replyDrafts[selected.id]
+                      ? "Regenerate"
+                      : "Draft reply"}
+                </button>
+              </div>
+
+              {draftError && (
+                <p className="text-xs text-rose-600" role="alert">
+                  {draftError}
+                </p>
+              )}
+
+              {replyDrafts[selected.id] !== undefined && (
+                <div className="space-y-2">
+                  <textarea
+                    rows={4}
+                    value={replyDrafts[selected.id]}
+                    onChange={(e) =>
+                      setReplyDrafts((prev) => ({ ...prev, [selected.id]: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(replyDrafts[selected.id] ?? "");
+                      setCopiedReply(true);
+                      setTimeout(() => setCopiedReply(false), 1800);
+                    }}
+                    className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    {copiedReply ? "Copied!" : "Copy reply"}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

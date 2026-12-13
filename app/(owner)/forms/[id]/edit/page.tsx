@@ -24,6 +24,8 @@ export default async function EditFormPage({
     <FormEditor
       initialForm={form}
       businessName={business?.name ?? "FlashForm Business"}
+      logoUrl={business?.logo_url}
+      accentColor={business?.accent_color}
     />
   );
 }

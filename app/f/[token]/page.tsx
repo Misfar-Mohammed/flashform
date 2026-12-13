@@ -30,6 +30,9 @@ export default async function PublicFormPage({
           description={form.description}
           businessName={business?.name ?? "FlashForm"}
           questions={form.questions}
+          mode={form.mode}
+          logoUrl={business?.logo_url}
+          accentColor={business?.accent_color}
         />
       </div>
     </div>
