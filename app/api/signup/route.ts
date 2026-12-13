@@ -138,6 +138,13 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (err) {
     console.error("Signup failed:", err);
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.includes("DATABASE_URL") || msg.includes("SESSION_SECRET")) {
+      return NextResponse.json(
+        { error: "Server configuration missing (DATABASE_URL or SESSION_SECRET)." },
+        { status: 500 }
+      );
+    }
     return NextResponse.json(
       { error: "Could not create account. Please try again." },
       { status: 500 }
