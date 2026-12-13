@@ -264,14 +264,19 @@ const geminiAutofillWireSchema = z.object({
       multi_values: z.array(z.string()).optional(),
     })
   ),
+  assistant_reply: z.string().trim().min(1).max(500),
 });
 
 export async function autofillFormWithGemini(
   questions: Question[],
-  userMessage: string
-): Promise<Record<string, string | string[] | number>> {
+  userMessage: string,
+  currentAnswers: Record<string, unknown> = {}
+): Promise<{
+  answers: Record<string, string | string[] | number>;
+  assistantReply: string;
+}> {
   const todayIsoDate = new Date().toISOString().slice(0, 10);
-  const input = buildAutofillPrompt(questions, userMessage, todayIsoDate);
+  const input = buildAutofillPrompt(questions, userMessage, todayIsoDate, currentAnswers);
   const wire = await callStructuredGemini(input, geminiAutofillWireSchema);
 
   const byId = new Map(questions.map((q) => [q.id, q]));
@@ -314,7 +319,7 @@ export async function autofillFormWithGemini(
     result[q.id] = rawVal;
   }
 
-  return result;
+  return { answers: result, assistantReply: wire.assistant_reply };
 }
 
 export async function generateOnboardingStarterForm(

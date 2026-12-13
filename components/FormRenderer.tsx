@@ -53,6 +53,9 @@ export function FormRenderer({
   const [autofilling, setAutofilling] = useState(false);
   const [autofillNotice, setAutofillNotice] = useState<string | null>(null);
   const [autofillError, setAutofillError] = useState<string | null>(null);
+  const [autofillChat, setAutofillChat] = useState<
+    Array<{ role: "ai" | "user"; text: string }>
+  >([]);
 
   const [recordingId, setRecordingId] = useState<string | null>(null);
   const [transcribingId, setTranscribingId] = useState<string | null>(null);
@@ -166,20 +169,40 @@ export function FormRenderer({
     setFieldValue(questionId, next);
   }
 
+  function openAutofillChat() {
+    setAutofillOpen((prev) => {
+      const next = !prev;
+      if (next && autofillChat.length === 0) {
+        const labels = questions.map((q) => q.label).join(", ");
+        setAutofillChat([
+          {
+            role: "ai",
+            text: `Hi! Tell me your details and I will fill the form for you. I need: ${labels}. You can reply in any language!`,
+          },
+        ]);
+      }
+      return next;
+    });
+  }
+
   async function handleAutofill() {
-    if (previewOnly || !token || autofilling || !autofillMsg.trim()) return;
+    const msg = autofillMsg.trim();
+    if (previewOnly || !token || autofilling || !msg) return;
     setAutofillError(null);
     setAutofillNotice(null);
+    setAutofillChat((prev) => [...prev, { role: "user", text: msg }]);
+    setAutofillMsg("");
     setAutofilling(true);
 
     try {
       const res = await fetch(`/api/public/${encodeURIComponent(token)}/autofill`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: autofillMsg.trim() }),
+        body: JSON.stringify({ message: msg, currentAnswers: answers }),
       });
       const data = (await res.json()) as {
         answers?: Record<string, string | string[] | number>;
+        assistantReply?: string;
         error?: string;
       };
       if (!res.ok || !data.answers) {
@@ -187,17 +210,17 @@ export function FormRenderer({
         return;
       }
       const filledCount = Object.keys(data.answers).length;
-      if (filledCount === 0) {
-        setAutofillNotice("No matching fields found in your message. Please fill the fields below.");
-        return;
+      if (filledCount > 0) {
+        setAnswers((prev) => ({ ...prev, ...data.answers }));
+        setError(null);
+        setErrorFieldId(null);
+        setAutofillNotice(
+          `AI filled ${filledCount} field${filledCount === 1 ? "" : "s"} — please review before submitting.`
+        );
       }
-      setAnswers((prev) => ({ ...prev, ...data.answers }));
-      setError(null);
-      setErrorFieldId(null);
-      setAutofillNotice(
-        `AI filled ${filledCount} field${filledCount === 1 ? "" : "s"} — please review before submitting.`
-      );
-      setAutofillOpen(false);
+      if (data.assistantReply) {
+        setAutofillChat((prev) => [...prev, { role: "ai", text: data.assistantReply! }]);
+      }
     } catch {
       setAutofillError("Network error while auto-filling.");
     } finally {
@@ -585,42 +608,67 @@ export function FormRenderer({
             <div>
               <p className="text-xs font-semibold text-indigo-800">Fill faster with AI</p>
               <p className="text-xs text-slate-600">
-                Paste a message in any language and AI will pre-fill matching fields.
+                Chat with AI in any language and it will fill the form fields as you reply.
               </p>
             </div>
             <button
               type="button"
-              onClick={() => setAutofillOpen((v) => !v)}
+              onClick={openAutofillChat}
               className="shrink-0 rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
             >
-              {autofillOpen ? "Hide" : "Quick-fill"}
+              {autofillOpen ? "Hide" : "Chat to fill"}
             </button>
           </div>
 
           {autofillOpen && (
-            <div className="mt-3 space-y-2">
-              <textarea
-                rows={2}
-                maxLength={1000}
-                value={autofillMsg}
-                onChange={(e) => setAutofillMsg(e.target.value)}
-                placeholder="e.g., Saya Budi, 08123456, pesan 2 kue coklat untuk besok pagi"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-              />
+            <div className="mt-3 space-y-2.5">
+              <div className="max-h-52 space-y-2 overflow-y-auto rounded-xl border border-indigo-100 bg-white p-3">
+                {autofillChat.map((m, idx) => (
+                  <div
+                    key={idx}
+                    className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
+                      m.role === "ai"
+                        ? "bg-indigo-50 text-slate-800"
+                        : "ml-6 bg-slate-100 text-slate-900"
+                    }`}
+                  >
+                    <span className="mr-1.5 font-semibold text-indigo-700">
+                      {m.role === "ai" ? "AI:" : "You:"}
+                    </span>
+                    {m.text}
+                  </div>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  maxLength={1000}
+                  value={autofillMsg}
+                  onChange={(e) => setAutofillMsg(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAutofill();
+                    }
+                  }}
+                  placeholder="Reply here..."
+                  className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={autofilling || !autofillMsg.trim()}
+                  onClick={handleAutofill}
+                  style={{ backgroundColor: safeAccent }}
+                  className="shrink-0 rounded-xl px-4 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50"
+                >
+                  {autofilling ? "Filling..." : "Send"}
+                </button>
+              </div>
               {autofillError && (
                 <p className="text-xs text-rose-600" role="alert">
                   {autofillError}
                 </p>
               )}
-              <button
-                type="button"
-                disabled={autofilling || autofillMsg.trim().length < 3}
-                onClick={handleAutofill}
-                style={{ backgroundColor: safeAccent }}
-                className="min-h-[40px] rounded-xl px-4 py-1.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50"
-              >
-                {autofilling ? "Filling fields..." : "Auto-fill form"}
-              </button>
             </div>
           )}
 

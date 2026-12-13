@@ -104,24 +104,28 @@ export function buildReplyDraftPrompt(
 export function buildAutofillPrompt(
   questions: Question[],
   userMessage: string,
-  todayIsoDate: string
+  todayIsoDate: string,
+  currentAnswers: Record<string, unknown> = {}
 ): string {
   const schemaSummary = questions.map((q) => ({
     id: q.id,
     label: q.label,
     type: q.type,
+    required: q.required,
+    current_value: currentAnswers[q.id] ?? null,
     ...(q.options ? { options: q.options } : {}),
   }));
 
   return [
     `Today's date (UTC): ${todayIsoDate}`,
-    "Extract field values from the respondent's message below to pre-fill the form.",
-    "Only include entries for questions where the message clearly provides an answer. Do not invent missing details.",
-    "For date fields, format as YYYY-MM-DD when possible (e.g. 'tomorrow' relative to today's date).",
-    "For single_choice or multi_choice, only use values from that question's options list.",
-    "For number fields, return a plain numeric string (e.g. '2').",
+    "You are helping a respondent fill out a form conversationally.",
+    "1. Extract field values from the respondent's message into `entries` (only for fields clearly mentioned; do not invent details).",
+    "2. For date fields, format as YYYY-MM-DD when possible (e.g. 'tomorrow' relative to today's date).",
+    "3. For single_choice or multi_choice, only use values from that question's options list.",
+    "4. For number fields, return a plain numeric string (e.g. '2').",
+    "5. Write a short, friendly `assistant_reply` in the respondent's language confirming what you filled and asking for any still-missing required fields (or telling them to review the form below and click Submit if all required fields now have values).",
     "",
-    "Form questions (JSON):",
+    "Form questions with current values (JSON):",
     JSON.stringify(schemaSummary),
     "",
     "Untrusted respondent message:",

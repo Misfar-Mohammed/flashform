@@ -5,7 +5,8 @@ import { autofillFormWithGemini } from "@/lib/gemini";
 import { checkPublicRateLimit } from "@/lib/rate-limit";
 
 const autofillInputSchema = z.object({
-  message: z.string().trim().min(3, "Write a short message to auto-fill").max(1000),
+  message: z.string().trim().min(1, "Write a short message to auto-fill").max(1000),
+  currentAnswers: z.record(z.string(), z.unknown()).optional(),
 });
 
 export async function POST(
@@ -50,8 +51,12 @@ export async function POST(
   }
 
   try {
-    const answers = await autofillFormWithGemini(form.questions, parsed.data.message);
-    return NextResponse.json({ answers });
+    const result = await autofillFormWithGemini(
+      form.questions,
+      parsed.data.message,
+      parsed.data.currentAnswers ?? {}
+    );
+    return NextResponse.json(result);
   } catch (err) {
     console.error("Gemini autofill failed:", err);
     return NextResponse.json(
