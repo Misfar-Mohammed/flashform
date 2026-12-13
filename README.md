@@ -15,16 +15,24 @@
   <img src="https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase PostgreSQL" />
   <img src="https://img.shields.io/badge/Gemini_AI-Structured_Outputs-4F46E5?style=flat-square&logo=google&logoColor=white" alt="Gemini AI" />
   <img src="https://img.shields.io/badge/Vercel-Live-000000?style=flat-square&logo=vercel" alt="Vercel Live" />
+  <a href="https://youtu.be/oyLXzH4-ANs"><img src="https://img.shields.io/badge/Demo_Video-YouTube-FF0000?style=flat-square&logo=youtube&logoColor=white" alt="Demo Video" /></a>
 </p>
 
 <p align="center">
   <a href="https://flashform-iota.vercel.app/"><strong>🚀 Live Demo</strong></a> ·
-  <a href="https://github.com/Misfar-Mohammed/flashform"><strong>💻 GitHub Repository</strong></a> ·
-  <a href="./FlashForm_Pitch.pptx"><strong>📊 Pitch Deck (PPTX)</strong></a> ·
+  <a href="https://youtu.be/oyLXzH4-ANs"><strong>🎬 Watch Video</strong></a> ·
+  <a href="./FlashForm_Pitch.pptx"><strong>📊 Pitch Deck</strong></a> ·
+  <a href="https://github.com/Misfar-Mohammed/flashform"><strong>💻 GitHub</strong></a> ·
   <a href="#-api-reference"><strong>🔌 API Reference</strong></a> ·
-  <a href="#-how-gemini-is-used"><strong>✨ Gemini Architecture</strong></a> ·
-  <a href="#-setup--deployment"><strong>⚙️ Setup</strong></a> ·
-  <strong>🎬 Demo Video:</strong> <code>[Demo video link placeholder]</code>
+  <a href="#-setup--deployment"><strong>⚙️ Setup</strong></a>
+</p>
+
+<p align="center">
+  <a href="https://youtu.be/oyLXzH4-ANs">
+    <img src="https://img.youtube.com/vi/oyLXzH4-ANs/hqdefault.jpg" alt="Watch FlashForm Demo Video on YouTube" width="600" />
+  </a>
+  <br />
+  <sub><em>▶ Click to watch the full narrated walkthrough of FlashForm (personal &amp; business benefits, live screenshots, and Google Gemini API architecture).</em></sub>
 </p>
 
 ---
@@ -188,12 +196,20 @@ FlashForm connects to **Google's Gemini Interactions API** (`@google/genai`, `cl
 
 ---
 
-## 📸 Presentation, Screenshots & Links
+## 📸 Screenshots, Presentation & Links
 
-- **Live App:** [https://flashform-iota.vercel.app/](https://flashform-iota.vercel.app/)
-- **Pitch Deck (8 slides):** [FlashForm_Pitch.pptx](./FlashForm_Pitch.pptx) — covers the small-business problem, 3-step workflow, owner & customer features, Gemini AI triage/actions, system architecture, and live links.
-- **Demo Video:** `[Demo video link placeholder]`
-- **Screenshots:** `[Screenshots placeholder]`
+| Owner Dashboard | Smart Editor & AI Tone Rewrite |
+|---|---|
+| ![Owner Dashboard](./docs/screenshots/dashboard.png) | ![Smart Editor](./docs/screenshots/editor.png) |
+
+| Public Form (Translate + Chat-to-Fill) | AI Insights & Ask Your Responses |
+|---|---|
+| ![Public Form](./docs/screenshots/public-form.png) | ![AI Insights](./docs/screenshots/insights.png) |
+
+- **🚀 Live App:** [https://flashform-iota.vercel.app/](https://flashform-iota.vercel.app/)
+- **🎬 Demo Video (YouTube):** [https://youtu.be/oyLXzH4-ANs](https://youtu.be/oyLXzH4-ANs)
+- **📊 Pitch Deck (8 slides):** [FlashForm_Pitch.pptx](./FlashForm_Pitch.pptx) — covers the small-business problem, 3-step workflow, owner & customer features, Gemini AI triage/actions, system architecture, and live links.
+- **💻 Source Code:** [https://github.com/Misfar-Mohammed/flashform](https://github.com/Misfar-Mohammed/flashform)
 
 ---
 
