@@ -54,6 +54,100 @@ export function FormRenderer({
   const [autofillNotice, setAutofillNotice] = useState<string | null>(null);
   const [autofillError, setAutofillError] = useState<string | null>(null);
 
+  const [recordingId, setRecordingId] = useState<string | null>(null);
+  const [transcribingId, setTranscribingId] = useState<string | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [activeRecorder, setActiveRecorder] = useState<MediaRecorder | null>(null);
+
+  async function toggleVoiceRecord(q: Question) {
+    if (previewOnly || !token) return;
+    setVoiceError(null);
+
+    if (recordingId === q.id && activeRecorder) {
+      activeRecorder.stop();
+      setActiveRecorder(null);
+      setRecordingId(null);
+      return;
+    }
+
+    if (recordingId || transcribingId) return;
+
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setVoiceError("Voice recording is not supported in this browser.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : MediaRecorder.isTypeSupported("audio/mp4")
+          ? "audio/mp4"
+          : "";
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunks, {
+          type: recorder.mimeType || "audio/webm",
+        });
+        if (blob.size === 0) return;
+        if (blob.size > 2 * 1024 * 1024) {
+          setVoiceError("Recording too long (max 2 MB). Please keep it shorter.");
+          return;
+        }
+
+        setTranscribingId(q.id);
+        try {
+          const base64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const str = typeof reader.result === "string" ? reader.result : "";
+              const idx = str.indexOf(",");
+              resolve(idx >= 0 ? str.slice(idx + 1) : str);
+            };
+            reader.onerror = () => reject(new Error("Read failed"));
+            reader.readAsDataURL(blob);
+          });
+
+          const res = await fetch(`/api/public/${encodeURIComponent(token)}/transcribe`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              audioBase64: base64,
+              mimeType: blob.type || "audio/webm",
+              questionLabel: q.label,
+            }),
+          });
+          const data = (await res.json()) as { transcript?: string; error?: string };
+          if (!res.ok || data.transcript === undefined) {
+            setVoiceError(data.error ?? "Voice transcription failed.");
+            return;
+          }
+          const existing = typeof answers[q.id] === "string" ? (answers[q.id] as string).trim() : "";
+          const combined = existing ? `${existing} ${data.transcript}` : data.transcript;
+          setFieldValue(q.id, combined);
+        } catch {
+          setVoiceError("Could not transcribe recording. Please type your answer.");
+        } finally {
+          setTranscribingId(null);
+        }
+      };
+
+      setActiveRecorder(recorder);
+      recorder.start();
+      setRecordingId(q.id);
+    } catch {
+      setVoiceError("Microphone access denied or unavailable.");
+    }
+  }
+
   const safeAccent =
     accentColor && /^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : "#4f46e5";
 
@@ -261,12 +355,40 @@ export function FormRenderer({
         : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20"
     }`;
 
+    const canRecordVoice =
+      !previewOnly && (q.type === "short_text" || q.type === "long_text");
+
     return (
       <div key={q.id}>
-        <label className="block text-sm font-medium text-slate-900">
-          {q.label}
-          {q.required && <span className="ml-1 text-rose-600">*</span>}
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label className="block text-sm font-medium text-slate-900">
+            {q.label}
+            {q.required && <span className="ml-1 text-rose-600">*</span>}
+          </label>
+          {canRecordVoice && (
+            <button
+              type="button"
+              disabled={Boolean(transcribingId) || (Boolean(recordingId) && recordingId !== q.id)}
+              onClick={() => toggleVoiceRecord(q)}
+              className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                recordingId === q.id
+                  ? "border-rose-300 bg-rose-50 text-rose-700"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              } disabled:opacity-50`}
+            >
+              {recordingId === q.id
+                ? "Stop recording"
+                : transcribingId === q.id
+                  ? "Transcribing (AI)..."
+                  : "Voice answer"}
+            </button>
+          )}
+        </div>
+        {canRecordVoice && voiceError && (
+          <p className="mt-1 text-xs text-rose-600" role="alert">
+            {voiceError}
+          </p>
+        )}
 
         {q.type === "short_text" && (
           <input

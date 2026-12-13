@@ -215,6 +215,16 @@ export const aiImproveFormSchema = z.object({
     .max(3),
 });
 
+export const transcribeInputSchema = z.object({
+  audioBase64: z.string().min(10).max(2_800_000, "Audio recording is too large (max ~2 MB)"),
+  mimeType: z.string().trim().min(3).max(80),
+  questionLabel: z.string().trim().max(200).optional(),
+});
+
+export const aiTranscribeSchema = z.object({
+  transcript: z.string().trim().max(4000),
+});
+
 export const submitPayloadSchema = z.object({
   submissionKey: z.string().uuid("Invalid submission key"),
   answers: z.record(z.string(), z.unknown()),
