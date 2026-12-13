@@ -1,0 +1,214 @@
+import { GoogleGenAI } from "@google/genai";
+import { z } from "zod";
+import {
+  buildAnalyzeResponsePrompt,
+  buildGenerateFormPrompt,
+  buildInsightsPrompt,
+  SYSTEM_INSTRUCTION,
+} from "@/lib/prompts";
+import {
+  aiGeneratedFormSchema,
+  aiInsightsSchema,
+  type Question,
+} from "@/lib/schemas";
+import { generateQuestionId } from "@/lib/forms";
+
+const PRIMARY_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
+const FALLBACK_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_TIMEOUT_MS = 20_000;
+
+const globalForAi = globalThis as unknown as {
+  flashformGenAi?: GoogleGenAI;
+};
+
+function getGeminiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not configured");
+  }
+  if (!globalForAi.flashformGenAi) {
+    globalForAi.flashformGenAi = new GoogleGenAI({ apiKey });
+  }
+  return globalForAi.flashformGenAi;
+}
+
+function isRetryableError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { status?: number; code?: string | number; name?: string; message?: string };
+  if (typeof e.status === "number" && (e.status === 429 || e.status >= 500)) {
+    return true;
+  }
+  if (e.name === "AbortError" || e.name === "TimeoutError") {
+    return true;
+  }
+  const msg = (e.message || "").toLowerCase();
+  return (
+    msg.includes("429") ||
+    msg.includes("rate limit") ||
+    msg.includes("timeout") ||
+    msg.includes("500") ||
+    msg.includes("502") ||
+    msg.includes("503") ||
+    msg.includes("504") ||
+    msg.includes("overloaded")
+  );
+}
+
+async function callStructuredGemini<T>(
+  input: string,
+  zodSchema: z.ZodType<T>
+): Promise<T> {
+  const client = getGeminiClient();
+  const rawJsonSchema = z.toJSONSchema(zodSchema) as Record<string, unknown>;
+  delete rawJsonSchema.$schema;
+
+  const models = PRIMARY_MODEL === FALLBACK_MODEL ? [PRIMARY_MODEL] : [PRIMARY_MODEL, FALLBACK_MODEL];
+  let lastError: unknown;
+
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    try {
+      const interaction = await client.interactions.create(
+        {
+          model,
+          system_instruction: SYSTEM_INSTRUCTION,
+          input,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: rawJsonSchema,
+          },
+          store: false,
+        },
+        { timeout_ms: GEMINI_TIMEOUT_MS }
+      );
+
+      const text = interaction.output_text?.trim();
+      if (!text) {
+        throw new Error("Gemini returned an empty response");
+      }
+
+      const parsedJson = JSON.parse(text) as unknown;
+      return zodSchema.parse(parsedJson);
+    } catch (err) {
+      lastError = err;
+      if (i === 0 && models.length > 1 && isRetryableError(err)) {
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  throw lastError ?? new Error("Gemini call failed");
+}
+
+const SENSITIVE_FIELD_PATTERN =
+  /\b(password|passcode|pin|credit\s*card|debit\s*card|cvv|cvc|bank\s*account|routing\s*number|iban|ssn|social\s*security|passport\s*number|national\s*id|ktp|nik|driver'?s?\s*licen[cs]e)\b/i;
+
+export async function generateFormDraftFromPrompt(
+  prompt: string,
+  businessName: string
+): Promise<{
+  title: string;
+  description: string;
+  kind: "form" | "review";
+  questions: Question[];
+}> {
+  const result = await callStructuredGemini(
+    buildGenerateFormPrompt(prompt, businessName),
+    aiGeneratedFormSchema
+  );
+
+  const safeQuestions: Question[] = [];
+  for (const q of result.questions) {
+    if (SENSITIVE_FIELD_PATTERN.test(q.label)) {
+      continue;
+    }
+    const isChoice = q.type === "single_choice" || q.type === "multi_choice";
+    const options = isChoice
+      ? (q.options ?? []).map((o) => o.trim()).filter(Boolean)
+      : undefined;
+    if (isChoice && (!options || options.length === 0)) {
+      safeQuestions.push({
+        id: generateQuestionId(),
+        type: "short_text",
+        label: q.label.trim(),
+        required: q.required,
+      });
+      continue;
+    }
+    safeQuestions.push({
+      id: generateQuestionId(),
+      type: q.type,
+      label: q.label.trim(),
+      required: q.required,
+      ...(options ? { options } : {}),
+    });
+  }
+
+  if (safeQuestions.length === 0) {
+    throw new Error("Generated form did not contain valid questions");
+  }
+
+  return {
+    title: result.title.trim(),
+    description: result.description.trim(),
+    kind: result.kind,
+    questions: safeQuestions,
+  };
+}
+
+const geminiAnalyzeWireSchema = z.object({
+  language: z.string().trim().min(1).max(60),
+  translations: z.array(
+    z.object({
+      question_id: z.string().min(1),
+      english_text: z.string(),
+    })
+  ),
+  sentiment: z.enum(["positive", "neutral", "negative"]),
+  urgent: z.boolean(),
+  urgent_reason: z.string().trim().max(300).nullable(),
+});
+
+export async function analyzeResponseWithGemini(
+  questions: Question[],
+  answers: Record<string, unknown>
+): Promise<{
+  language: string;
+  translation: Record<string, string>;
+  sentiment: "positive" | "neutral" | "negative";
+  urgent: boolean;
+  urgent_reason: string | null;
+}> {
+  const input = buildAnalyzeResponsePrompt(questions, answers, new Date().toISOString());
+  const wire = await callStructuredGemini(input, geminiAnalyzeWireSchema);
+
+  const translation: Record<string, string> = {};
+  for (const item of wire.translations) {
+    translation[item.question_id] = item.english_text;
+  }
+
+  return {
+    language: wire.language,
+    translation,
+    sentiment: wire.sentiment,
+    urgent: wire.urgent,
+    urgent_reason: wire.urgent ? wire.urgent_reason : null,
+  };
+}
+
+export async function generateInsightsWithGemini(
+  formTitle: string,
+  responses: Array<{
+    created_at: string;
+    rating: number | null;
+    sentiment: string | null;
+    urgent: boolean;
+    answers: Record<string, unknown>;
+    translation: Record<string, string> | null;
+  }>
+) {
+  const input = buildInsightsPrompt(formTitle, responses);
+  return callStructuredGemini(input, aiInsightsSchema);
+}

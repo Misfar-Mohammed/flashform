@@ -15,6 +15,12 @@ export default async function PublicFormDonePage({
   }
 
   const business = await getBusiness();
+  const googleUrl =
+    form.kind === "review" &&
+    business?.google_review_url &&
+    business.google_review_url.startsWith("https://")
+      ? business.google_review_url
+      : null;
 
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-12">
@@ -29,9 +35,25 @@ export default async function PublicFormDonePage({
           Thank you!
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          Your response to <span className="font-medium text-slate-900">{form.title}</span> has been
-          received.
+          Your {form.kind === "review" ? "feedback" : "response"} for{" "}
+          <span className="font-medium text-slate-900">{form.title}</span> has been received.
         </p>
+
+        {googleUrl && (
+          <div className="mt-6 border-t border-slate-100 pt-6">
+            <p className="text-xs text-slate-500">
+              If you would also like to share your experience publicly:
+            </p>
+            <a
+              href={googleUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+            >
+              Leave a Google Review
+            </a>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -4,12 +4,46 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+const EXAMPLE_PROMPTS = [
+  "Birthday cake pre-order form with flavour, size, pickup date, and delivery notes",
+  "Weekend haircut booking form with service type, preferred date, and time slot",
+  "Customer review page for our bakery with star rating and comment",
+];
+
 export function NewFormPanel() {
   const router = useRouter();
+  const [prompt, setPrompt] = useState("");
+  const [generating, setGenerating] = useState(false);
   const [creatingBlank, setCreatingBlank] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  async function handleGenerate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!prompt.trim() || generating || creatingBlank) return;
+
+    setError(null);
+    setGenerating(true);
+    try {
+      const res = await fetch("/api/ai/generate-form", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: prompt.trim() }),
+      });
+      const data = (await res.json()) as { form?: { id: string }; error?: string };
+      if (!res.ok || !data.form) {
+        setError(data.error ?? "Could not generate form. Try again or use a template.");
+        setGenerating(false);
+        return;
+      }
+      router.push(`/forms/${data.form.id}/edit`);
+    } catch {
+      setError("Network error while generating form");
+      setGenerating(false);
+    }
+  }
+
   async function handleStartBlank() {
+    if (generating || creatingBlank) return;
     setError(null);
     setCreatingBlank(true);
     try {
@@ -42,6 +76,56 @@ export function NewFormPanel() {
         </div>
       )}
 
+      {/* Describe to form (AI) */}
+      <form
+        onSubmit={handleGenerate}
+        className="space-y-4 rounded-2xl border border-indigo-100 bg-white p-6 shadow-xs"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Describe what you need</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Write one sentence and AI will create an editable draft (3–10 questions) for you to
+              review before publishing.
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+            AI
+          </span>
+        </div>
+
+        <textarea
+          rows={3}
+          required
+          maxLength={600}
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          placeholder="e.g., Custom cake order form with flavour, size, pickup date, and allergies"
+          className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+        />
+
+        <div className="flex flex-wrap gap-2">
+          {EXAMPLE_PROMPTS.map((sample) => (
+            <button
+              key={sample}
+              type="button"
+              onClick={() => setPrompt(sample)}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-xs text-slate-600 hover:bg-slate-100"
+            >
+              {sample}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="submit"
+          disabled={generating || creatingBlank || !prompt.trim()}
+          className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50"
+        >
+          {generating ? "Generating draft..." : "Generate draft"}
+        </button>
+      </form>
+
       {/* Quick start cards */}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
@@ -54,8 +138,8 @@ export function NewFormPanel() {
           <button
             type="button"
             onClick={handleStartBlank}
-            disabled={creatingBlank}
-            className="mt-5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            disabled={creatingBlank || generating}
+            className="mt-5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             {creatingBlank ? "Creating..." : "Create blank form"}
           </button>

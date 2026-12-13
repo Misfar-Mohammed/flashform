@@ -9,17 +9,20 @@ Small sellers (bakers, salons, event organizers, freelancers) collect orders, bo
 - **Owner Demo Login & Session Auth:** Password login (`DEMO_PASSWORD`) sets an HMAC-signed `httpOnly` cookie (`SameSite=Lax`, `Secure` in production) and protects all owner pages, redirecting unauthenticated visitors to `/`.
 - **Owner Dashboard Shell:** Responsive layout (desktop sidebar, mobile top navigation) displaying active form counts, response metrics, and form status badges.
 - **Templates & Form Editor:** 9 ready-made templates (`Order`, `Booking`, `Event registration`, `Job application`, `Complaint`, `Quote request`, `Restaurant review`, `Salon or service review`, `Freelancer testimonial`), blank form creation, question editor (add, edit, delete, up/down reorder, required toggle, expiry time, response limit) with live mobile preview, and one-click publish/close.
+- **Describe to Form (Gemini AI):** `/forms/new` generates a 3–10 question editable draft from a single sentence via `POST /api/ai/generate-form` using `@google/genai` structured output (`client.interactions.create`), with server-assigned question IDs and automatic filtering of sensitive fields.
+- **Review Flow & Settings:** `/settings` configures business name and HTTPS Google review URL; every customer submitting a `review` form sees the same Google review button on `/f/[token]/done` regardless of rating or sentiment.
 - **Public Classic Form & Atomic Limits:** Mobile-friendly `/f/[token]` page supporting all 9 question types (`short_text`, `long_text`, `single_choice`, `multi_choice`, `number`, `date`, `email`, `phone`, `rating`), client + server validation, double-submit prevention (`submission_key`), and atomic transactional limit/expiry checks.
 - **Share Page & QR Code:** `/forms/[id]/share` builds links from `PUBLIC_BASE_URL`, generates downloadable QR code PNGs (`qrcode`), copies links in one click, and lets owners close or reopen forms manually.
 - **Response Table & Detail Drawer:** `/forms/[id]/responses` displays submitted answers safely as plain text, supports filtering by urgent flag, and opens a detail drawer for full response inspection.
 - **Database Schema & Row-Level Security:** PostgreSQL schema in `db/schema.sql` (`business`, `form`, `response`) with RLS enabled on all tables and no public policies; all database access runs server-side via `postgres.js` (`prepare: false`, SSL) against Supabase Transaction pooler (port `6543`).
 
-*(Additional features — Gemini describe-to-form, review Google link, translation/urgency flags, insights, and CSV export — will be added to this list as each milestone is completed.)*
+*(Additional features — automatic translation & urgency flags, AI insights summary, and CSV export — will be added to this list as Milestone 5 is completed.)*
 
 ## How Gemini Is Used
 
-FlashForm uses the official `@google/genai` SDK strictly on the server with structured JSON outputs (`client.interactions.create` + Zod `z.toJSONSchema`):
-- **Planned / In-Progress Integrations (M4–M5):** Generating 3–10 question form drafts from a one-sentence description, translating non-English responses to English with sentiment and urgency detection, summarizing up to 100 redacted responses into themes and actions, and optional P2 follow-up / private reply drafts.
+FlashForm uses the official `@google/genai` SDK strictly on the server with structured JSON outputs (`client.interactions.create` + Zod `z.toJSONSchema`), a 20-second timeout, and single fallback retry (`gemini-3.8-flash` → `gemini-3.5-flash-lite`):
+- **Working now (M4):** Generating 3–10 question form drafts from a one-sentence description (`POST /api/ai/generate-form`).
+- **In progress (M5):** Translating non-English responses to English with sentiment and urgency detection, and summarizing up to 100 redacted responses into themes, complaints, and actions.
 
 ## Tech Stack
 
