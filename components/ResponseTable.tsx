@@ -251,16 +251,31 @@ export function ResponseTable({
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedId(row.id);
-                        }}
-                        className="text-xs font-semibold text-indigo-600 hover:underline"
-                      >
-                        View
-                      </button>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedId(row.id);
+                            if (replyDrafts[row.id] === undefined && draftingId !== row.id) {
+                              handleGenerateReplyDraft(row.id);
+                            }
+                          }}
+                          className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                        >
+                          Draft reply
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedId(row.id);
+                          }}
+                          className="text-xs font-semibold text-slate-600 hover:text-indigo-600 hover:underline"
+                        >
+                          View
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

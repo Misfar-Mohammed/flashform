@@ -7,6 +7,7 @@ import { getBusiness, getFormById } from "@/lib/forms";
 import { generateReplyDraftWithGemini } from "@/lib/gemini";
 
 const uuidSchema = z.string().uuid();
+export const maxDuration = 60;
 
 export async function POST(
   _request: NextRequest,
