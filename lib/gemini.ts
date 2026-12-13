@@ -21,7 +21,7 @@ import { generateQuestionId } from "@/lib/forms";
 
 const PRIMARY_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
 const FALLBACK_MODEL = "gemini-3.5-flash-lite";
-const GEMINI_TIMEOUT_MS = 20_000;
+const GEMINI_TIMEOUT_MS = 18_000;
 
 const globalForAi = globalThis as unknown as {
   flashformGenAi?: GoogleGenAI;
@@ -86,7 +86,10 @@ async function callStructuredGemini<T>(
           },
           store: false,
         },
-        { timeout_ms: GEMINI_TIMEOUT_MS }
+        {
+          timeout_ms: i === 0 && models.length > 1 ? 10_000 : GEMINI_TIMEOUT_MS,
+          retries: { strategy: "none" },
+        }
       );
 
       const text = interaction.output_text?.trim();

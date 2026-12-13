@@ -29,9 +29,15 @@ export function NewFormPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt: prompt.trim() }),
       });
-      const data = (await res.json()) as { form?: { id: string }; error?: string };
+      const raw = await res.text();
+      let data: { form?: { id: string }; error?: string } = {};
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        // non-JSON response
+      }
       if (!res.ok || !data.form) {
-        setError(data.error ?? "Could not generate form. Try again or use a template.");
+        setError(data.error ?? `Could not generate form (HTTP ${res.status}). Try again or use a template.`);
         setGenerating(false);
         return;
       }
