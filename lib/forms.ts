@@ -89,6 +89,26 @@ export async function getFormByToken(token: string): Promise<FormRow | null> {
   return rows[0] ?? null;
 }
 
+export async function listResponses(formId: string, urgentOnly = false): Promise<ResponseRow[]> {
+  if (urgentOnly) {
+    return sql<ResponseRow[]>`
+      SELECT id, form_id, submission_key, answers, rating, ai_status,
+             language, translation, sentiment, urgent, urgent_reason, created_at::text
+      FROM response
+      WHERE form_id = ${formId} AND urgent = true
+      ORDER BY created_at DESC
+    `;
+  }
+
+  return sql<ResponseRow[]>`
+    SELECT id, form_id, submission_key, answers, rating, ai_status,
+           language, translation, sentiment, urgent, urgent_reason, created_at::text
+    FROM response
+    WHERE form_id = ${formId}
+    ORDER BY created_at DESC
+  `;
+}
+
 export interface DashboardMetrics {
   activeForms: number;
   totalResponses: number;

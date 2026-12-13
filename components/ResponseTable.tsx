@@ -1,0 +1,231 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import type { FormRow, ResponseRow } from "@/lib/form-utils";
+import { UrgentBadge } from "@/components/ui/StatusBadge";
+
+function formatAnswerValue(val: unknown): string {
+  if (val === undefined || val === null || val === "") return "—";
+  if (Array.isArray(val)) return val.join(", ");
+  return String(val);
+}
+
+export function ResponseTable({
+  form,
+  initialResponses,
+}: {
+  form: FormRow;
+  initialResponses: ResponseRow[];
+}) {
+  const [responses] = useState<ResponseRow[]>(initialResponses);
+  const [urgentOnly, setUrgentOnly] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const visible = urgentOnly ? responses.filter((r) => r.urgent) : responses;
+  const selected = visible.find((r) => r.id === selectedId) ?? responses.find((r) => r.id === selectedId) ?? null;
+
+  const previewQuestions = form.questions.slice(0, 3);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Responses: {form.title}
+          </h1>
+          <p className="text-sm text-slate-500">
+            {responses.length} total response{responses.length === 1 ? "" : "s"}
+            {responses.some((r) => r.urgent)
+              ? ` · ${responses.filter((r) => r.urgent).length} urgent`
+              : ""}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/forms/${form.id}/edit`}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Edit
+          </Link>
+          <Link
+            href={`/forms/${form.id}/share`}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Share
+          </Link>
+        </div>
+      </div>
+
+      {/* Filter bar */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setUrgentOnly(false)}
+          className={`rounded-xl px-3.5 py-1.5 text-sm font-medium transition ${
+            !urgentOnly
+              ? "bg-indigo-600 text-white"
+              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          All ({responses.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setUrgentOnly(true)}
+          className={`rounded-xl px-3.5 py-1.5 text-sm font-medium transition ${
+            urgentOnly
+              ? "bg-amber-600 text-white"
+              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          Urgent only ({responses.filter((r) => r.urgent).length})
+        </button>
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center shadow-xs">
+          <p className="text-base font-medium text-slate-900">
+            {urgentOnly ? "No urgent responses" : "No responses yet"}
+          </p>
+          <p className="mt-1 text-sm text-slate-500">
+            {urgentOnly
+              ? "Switch back to All to see every submitted response."
+              : "Share your form link or QR code to start collecting answers."}
+          </p>
+          {!urgentOnly && (
+            <Link
+              href={`/forms/${form.id}/share`}
+              className="mt-4 inline-block rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+            >
+              Open share page
+            </Link>
+          )}
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+              <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Submitted</th>
+                  {previewQuestions.map((q) => (
+                    <th key={q.id} className="px-4 py-3">
+                      {q.label}
+                    </th>
+                  ))}
+                  {form.kind === "review" && <th className="px-4 py-3">Rating</th>}
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Details</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {visible.map((row) => (
+                  <tr
+                    key={row.id}
+                    onClick={() => setSelectedId(row.id)}
+                    className="cursor-pointer transition hover:bg-slate-50"
+                  >
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
+                      {new Date(row.created_at).toLocaleString()}
+                    </td>
+                    {previewQuestions.map((q) => (
+                      <td key={q.id} className="max-w-xs truncate px-4 py-3 text-slate-800">
+                        {formatAnswerValue(row.answers[q.id])}
+                      </td>
+                    ))}
+                    {form.kind === "review" && (
+                      <td className="whitespace-nowrap px-4 py-3 font-medium text-amber-600">
+                        {row.rating !== null ? `${row.rating} ★` : "—"}
+                      </td>
+                    )}
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <div className="flex items-center gap-1.5">
+                        {row.urgent && <UrgentBadge />}
+                        {row.sentiment && (
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                            {row.sentiment}
+                          </span>
+                        )}
+                        {!row.urgent && !row.sentiment && (
+                          <span className="text-xs text-slate-400">Received</span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedId(row.id);
+                        }}
+                        className="text-xs font-semibold text-indigo-600 hover:underline"
+                      >
+                        View
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Detail drawer */}
+      {selected && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-slate-900/30"
+          onClick={() => setSelectedId(null)}
+        >
+          <div
+            className="h-full w-full max-w-lg overflow-y-auto bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Response details</h2>
+                <p className="text-xs text-slate-500">
+                  {new Date(selected.created_at).toLocaleString()}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedId(null)}
+                className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              >
+                Close
+              </button>
+            </div>
+
+            {selected.urgent && (
+              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                <p className="font-semibold">AI Urgent Flag</p>
+                {selected.urgent_reason && <p className="mt-1">{selected.urgent_reason}</p>}
+              </div>
+            )}
+
+            <div className="mt-5 space-y-4">
+              {form.questions.map((q) => {
+                const rawText = formatAnswerValue(selected.answers[q.id]);
+                const translatedText = selected.translation?.[q.id];
+                return (
+                  <div key={q.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3.5">
+                    <p className="text-xs font-semibold text-slate-500">{q.label}</p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-slate-900">{rawText}</p>
+                    {translatedText && translatedText !== rawText && (
+                      <p className="mt-2 border-t border-slate-200 pt-2 text-xs text-indigo-700">
+                        <span className="font-semibold">AI English:</span> {translatedText}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
