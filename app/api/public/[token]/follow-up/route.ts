@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getFormByToken, isFormOpen } from "@/lib/forms";
 import { generateFollowUpWithGemini } from "@/lib/gemini";
+import { checkPublicRateLimit } from "@/lib/rate-limit";
 
 const followUpInputSchema = z.object({
   questionId: z.string().min(1).max(64),
@@ -13,6 +14,10 @@ export async function POST(
   context: { params: Promise<{ token: string }> }
 ) {
   const { token } = await context.params;
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  if (!checkPublicRateLimit(`follow-up:${token}:${ip}`, 15, 60_000)) {
+    return NextResponse.json({ needs_follow_up: false, question: null });
+  }
   const form = await getFormByToken(token);
   if (!form) {
     return NextResponse.json({ error: "Form not found" }, { status: 404 });

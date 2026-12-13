@@ -530,9 +530,23 @@ export function FormRenderer({
 
           {inFollowUpStep && followUpPrompt ? (
             <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4">
-              <span className="inline-block rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-                AI quick follow-up (optional)
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-block rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                  AI quick follow-up (optional)
+                </span>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => {
+                    setFollowUpAnswer("");
+                    setInFollowUpStep(false);
+                    submitFinal(answers);
+                  }}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Skip
+                </button>
+              </div>
               <label className="block text-sm font-medium text-slate-900">
                 {followUpPrompt}
               </label>
@@ -611,9 +625,23 @@ export function FormRenderer({
 
           {inFollowUpStep && followUpPrompt && (
             <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4">
-              <span className="inline-block rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-                AI quick follow-up (optional)
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-block rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                  AI quick follow-up (optional)
+                </span>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => {
+                    setFollowUpAnswer("");
+                    setInFollowUpStep(false);
+                    submitFinal(answers);
+                  }}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Skip
+                </button>
+              </div>
               <label className="block text-sm font-medium text-slate-900">
                 {followUpPrompt}
               </label>
