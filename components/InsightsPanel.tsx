@@ -32,6 +32,36 @@ export function InsightsPanel({
     responseCount: number;
   } | null>(null);
 
+  const [tasks, setTasks] = useState<
+    Array<{ task: string; priority: "high" | "normal"; due: string | null }>
+  >([]);
+  const [checkedTasks, setCheckedTasks] = useState<Record<number, boolean>>({});
+  const [loadingActions, setLoadingActions] = useState(false);
+  const [actionsError, setActionsError] = useState<string | null>(null);
+
+  async function handleGenerateActions() {
+    if (loadingActions || responseCount === 0) return;
+    setActionsError(null);
+    setLoadingActions(true);
+    try {
+      const res = await fetch(`/api/forms/${form.id}/actions`, { method: "POST" });
+      const data = (await res.json()) as {
+        tasks?: typeof tasks;
+        error?: string;
+      };
+      if (!res.ok || !data.tasks) {
+        setActionsError(data.error ?? "Failed to generate action list");
+        return;
+      }
+      setTasks(data.tasks);
+      setCheckedTasks({});
+    } catch {
+      setActionsError("Network error while generating action list");
+    } finally {
+      setLoadingActions(false);
+    }
+  }
+
   async function handleAsk(e: React.FormEvent) {
     e.preventDefault();
     if (!question.trim() || asking || responseCount === 0) return;
@@ -109,6 +139,14 @@ export function InsightsPanel({
           >
             Responses ({responseCount})
           </Link>
+          <button
+            type="button"
+            disabled={loadingActions || responseCount === 0}
+            onClick={handleGenerateActions}
+            className="rounded-xl border border-indigo-200 bg-white px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+          >
+            {loadingActions ? "Building tasks..." : "Action list (AI)"}
+          </button>
           <button
             type="button"
             disabled={loading || responseCount === 0}
@@ -209,6 +247,65 @@ export function InsightsPanel({
           </div>
         )}
       </form>
+
+      {/* Action list (AI) */}
+      {(actionsError || tasks.length > 0) && (
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-slate-900">Action list</h2>
+            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+              AI
+            </span>
+          </div>
+          {actionsError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+            >
+              {actionsError}
+            </div>
+          )}
+          {tasks.length > 0 && (
+            <ul className="space-y-2">
+              {tasks.map((t, idx) => {
+                const checked = Boolean(checkedTasks[idx]);
+                return (
+                  <li
+                    key={idx}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-sm"
+                  >
+                    <label className="flex cursor-pointer items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setCheckedTasks((prev) => ({ ...prev, [idx]: !prev[idx] }))
+                        }
+                        className="h-4 w-4 rounded accent-indigo-600"
+                      />
+                      <span className={checked ? "text-slate-400 line-through" : "text-slate-800"}>
+                        {t.task}
+                      </span>
+                    </label>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {t.due && (
+                        <span className="rounded-full bg-white px-2 py-0.5 text-xs text-slate-600 border border-slate-200">
+                          {t.due}
+                        </span>
+                      )}
+                      {t.priority === "high" && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                          High
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
 
       {responseCount === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center shadow-xs">

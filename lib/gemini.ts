@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import {
+  buildActionListPrompt,
   buildAnalyzeResponsePrompt,
   buildAskResponsesPrompt,
   buildAutofillPrompt,
@@ -13,6 +14,7 @@ import {
   SYSTEM_INSTRUCTION,
 } from "@/lib/prompts";
 import {
+  aiActionListSchema,
   aiAskResponsesSchema,
   aiFollowUpSchema,
   aiGeneratedFormSchema,
@@ -525,4 +527,21 @@ export async function generateFormFromPhotoWithGemini(
     kind: result.kind,
     questions: safeQuestions,
   };
+}
+
+export async function generateActionListWithGemini(
+  formTitle: string,
+  questions: Question[],
+  responses: Array<{
+    created_at: string;
+    rating: number | null;
+    sentiment: string | null;
+    urgent: boolean;
+    answers: Record<string, unknown>;
+    translation: Record<string, string> | null;
+  }>
+) {
+  const todayIsoDate = new Date().toISOString().slice(0, 10);
+  const input = buildActionListPrompt(formTitle, todayIsoDate, questions, responses);
+  return callStructuredGemini(input, aiActionListSchema);
 }

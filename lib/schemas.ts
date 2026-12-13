@@ -230,6 +230,18 @@ export const photoToFormInputSchema = z.object({
   mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]),
 });
 
+export const aiActionListSchema = z.object({
+  tasks: z
+    .array(
+      z.object({
+        task: z.string().trim().min(1).max(240),
+        priority: z.enum(["high", "normal"]),
+        due: z.string().trim().max(80).nullable(),
+      })
+    )
+    .max(20),
+});
+
 export const submitPayloadSchema = z.object({
   submissionKey: z.string().uuid("Invalid submission key"),
   answers: z.record(z.string(), z.unknown()),
