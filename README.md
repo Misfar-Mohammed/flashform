@@ -20,6 +20,7 @@
 <p align="center">
   <a href="https://flashform-iota.vercel.app/"><strong>🚀 Live Demo</strong></a> ·
   <a href="https://github.com/Misfar-Mohammed/flashform"><strong>💻 GitHub Repository</strong></a> ·
+  <a href="./FlashForm_Pitch.pptx"><strong>📊 Pitch Deck (PPTX)</strong></a> ·
   <a href="#-how-gemini-is-used"><strong>✨ Gemini Architecture</strong></a> ·
   <a href="#-setup--deployment"><strong>⚙️ Setup</strong></a> ·
   <strong>🎬 Demo Video:</strong> <code>[Demo video link placeholder]</code>
@@ -119,9 +120,10 @@ All AI calls run strictly on the server via `@google/genai` (`client.interaction
 
 ---
 
-## 📸 Screenshots & Links
+## 📸 Presentation, Screenshots & Links
 
 - **Live App:** [https://flashform-iota.vercel.app/](https://flashform-iota.vercel.app/)
+- **Pitch Deck (8 slides):** [FlashForm_Pitch.pptx](./FlashForm_Pitch.pptx) — covers the small-business problem, 3-step workflow, owner & customer features, Gemini AI triage/actions, system architecture, and live links.
 - **Demo Video:** `[Demo video link placeholder]`
 - **Screenshots:** `[Screenshots placeholder]`
 
