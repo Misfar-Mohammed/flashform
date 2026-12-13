@@ -8,9 +8,11 @@ Small sellers (bakers, salons, event organizers, freelancers) collect orders, bo
 
 - **Owner Demo Login & Session Auth:** Password login (`DEMO_PASSWORD`) sets an HMAC-signed `httpOnly` cookie (`SameSite=Lax`, `Secure` in production) and protects all owner pages, redirecting unauthenticated visitors to `/`.
 - **Owner Dashboard Shell:** Responsive layout (desktop sidebar, mobile top navigation) displaying active form counts, response metrics, and form status badges.
+- **Templates & Form Editor:** 9 ready-made templates (`Order`, `Booking`, `Event registration`, `Job application`, `Complaint`, `Quote request`, `Restaurant review`, `Salon or service review`, `Freelancer testimonial`), blank form creation, question editor (add, edit, delete, up/down reorder, required toggle, expiry time, response limit) with live mobile preview, and one-click publish/close.
+- **Public Classic Form & Atomic Limits:** Mobile-friendly `/f/[token]` page supporting all 9 question types (`short_text`, `long_text`, `single_choice`, `multi_choice`, `number`, `date`, `email`, `phone`, `rating`), client + server validation, double-submit prevention (`submission_key`), and atomic transactional limit/expiry checks.
 - **Database Schema & Row-Level Security:** PostgreSQL schema in `db/schema.sql` (`business`, `form`, `response`) with RLS enabled on all tables and no public policies; all database access runs server-side via `postgres.js` (`prepare: false`, SSL) against Supabase Transaction pooler (port `6543`).
 
-*(Additional features — templates, form editor, temporary links & QR sharing, Gemini form generation, review flow, translation/urgency flags, insights, and CSV export — will be added to this list as each milestone is completed.)*
+*(Additional features — QR sharing & response table, Gemini describe-to-form, review Google link, translation/urgency flags, insights, and CSV export — will be added to this list as each milestone is completed.)*
 
 ## How Gemini Is Used
 

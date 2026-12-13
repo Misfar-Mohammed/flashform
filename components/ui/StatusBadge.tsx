@@ -1,4 +1,4 @@
-import type { EffectiveFormStatus } from "@/lib/forms";
+import type { EffectiveFormStatus } from "@/lib/form-utils";
 
 const STATUS_STYLES: Record<EffectiveFormStatus, { label: string; classes: string }> = {
   draft: {
